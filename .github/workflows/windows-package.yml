@@ -1,0 +1,382 @@
+name: Windows Packages
+
+# Builds the Windows ZIP and, on request, the MSI, both Authenticode-signed with the
+# Certum SimplySign cloud certificate. Called by tagged-release.yml and
+# nightly-artifacts.yml; started by hand, it is a test run that signs and packages
+# without publishing anything.
+#
+# Signing runs on Linux (packaging/windows/sign.sh), so the build alternates:
+#   1. Windows: createDistributable builds the unsigned app-image.
+#   2. Linux:   KST4Contest.exe, the jpackage launcher, is signed and verified.
+#   3. Windows: the ZIP is packed from the signed image, and packageMsi builds the
+#               MSI from the same image (-PwindowsAppImage, see
+#               app-desktop/build.gradle.kts, passes it to jpackage --app-image).
+#   4. Linux:   the MSI is signed and verified.
+#   5. Windows: Get-AuthenticodeSignature checks the launcher in the ZIP, the MSI
+#               and the launcher inside the MSI.
+# The Java runtime under runtime/ is left as jlink copied it; Temurin signs its own
+# binaries.
+#
+# Without the Certum secrets (forks, pull requests from forks) every step still runs
+# and the packages ship unsigned with a warning. Only a partial configuration fails.
+#
+# The final packages are uploaded as the artifacts windows-zip and windows-msi, the
+# names the release job of the caller downloads.
+
+on:
+  workflow_call:
+    inputs:
+      zip_name:
+        description: File name of the portable ZIP
+        required: true
+        type: string
+      msi_name:
+        description: File name of the MSI; empty builds no MSI
+        required: false
+        type: string
+        default: ""
+      retention_days:
+        description: Retention of the final artifacts
+        required: false
+        type: number
+        default: 14
+    secrets:
+      CERTUM_ACCOUNT_EMAIL:
+        required: false
+      CERTUM_TOTP_SEED:
+        required: false
+      CERTUM_CERT_FINGERPRINT:
+        required: false
+    outputs:
+      signing:
+        description: "verified when the Certum signatures were checked, missing when unsigned"
+        value: ${{ jobs.sign-exe.outputs.signing }}
+  workflow_dispatch:
+    inputs:
+      zip_name:
+        description: File name of the portable ZIP
+        required: true
+        type: string
+        default: praktiKST-test-windows-x64.zip
+      msi_name:
+        description: File name of the MSI; empty builds no MSI
+        required: false
+        type: string
+        default: KST4Contest-test-windows-x64.msi
+      retention_days:
+        description: Retention of the final artifacts
+        required: false
+        type: number
+        default: 3
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  ZIP_NAME: ${{ inputs.zip_name }}
+  MSI_NAME: ${{ inputs.msi_name }}
+  # Where createDistributable writes the app-image and packageMsi reads it.
+  APP_IMAGE_DIR: app-desktop/build/compose/binaries/main/app
+
+jobs:
+  build-image:
+    name: Build Windows app-image
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Both names end up in paths and in the release, so reject anything that is
+      # not a plain file name before an hour of building.
+      - name: Check package names
+        shell: pwsh
+        run: |
+          if ($env:ZIP_NAME -cnotmatch '^[A-Za-z0-9._-]+\.zip$') { throw "Invalid ZIP name: $env:ZIP_NAME" }
+          if ($env:MSI_NAME -and $env:MSI_NAME -cnotmatch '^[A-Za-z0-9._-]+\.msi$') { throw "Invalid MSI name: $env:MSI_NAME" }
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build app-image
+        shell: pwsh
+        run: |
+          .\gradlew.bat -S :app-desktop:createDistributable
+          if (-not (Test-Path "$env:APP_IMAGE_DIR/KST4Contest/KST4Contest.exe")) {
+            throw "No Windows app-image produced by createDistributable"
+          }
+
+      - name: Upload unsigned app-image
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-image-unsigned
+          path: ${{ env.APP_IMAGE_DIR }}/
+          if-no-files-found: error
+          # jpackage --app-image needs app/.jpackage.xml, a hidden file.
+          include-hidden-files: true
+          retention-days: 1
+
+  sign-exe:
+    name: Sign Windows launcher
+    needs: build-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      signing: ${{ steps.sign.outputs.signing }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download unsigned app-image
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-image-unsigned
+          path: image
+
+      - name: Check Certum configuration
+        id: certum
+        env:
+          CERTUM_ACCOUNT_EMAIL: ${{ secrets.CERTUM_ACCOUNT_EMAIL }}
+          CERTUM_TOTP_SEED: ${{ secrets.CERTUM_TOTP_SEED }}
+          CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
+        run: |
+          state=$(packaging/windows/sign.sh check)
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          if [[ $state == missing ]]; then
+            echo "::warning::No Certum secrets; the Windows packages of this run are unsigned."
+          fi
+
+      - name: Install signing build dependencies
+        if: steps.certum.outputs.state == 'configured'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake pkg-config libssl-dev libcurl4-openssl-dev zlib1g-dev
+
+      - name: Prepare pinned signing tools
+        if: steps.certum.outputs.state == 'configured'
+        run: packaging/windows/sign.sh prepare exes "$RUNNER_TEMP/windows-sign-tools"
+
+      - name: Sign and verify KST4Contest.exe
+        id: sign
+        env:
+          CERTUM_ACCOUNT_EMAIL: ${{ secrets.CERTUM_ACCOUNT_EMAIL }}
+          CERTUM_TOTP_SEED: ${{ secrets.CERTUM_TOTP_SEED }}
+          CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
+        run: |
+          signing=missing
+          if [[ $(packaging/windows/sign.sh check) == configured ]]; then
+            packaging/windows/sign.sh exes "$RUNNER_TEMP/windows-sign-tools" image/KST4Contest/KST4Contest.exe
+            signing=verified
+          fi
+          echo "signing=$signing" >> "$GITHUB_OUTPUT"
+
+      - name: Remove signing tools
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/windows-sign-tools"
+
+      - name: Upload checked app-image
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-image-checked
+          path: image/
+          if-no-files-found: error
+          # jpackage --app-image needs app/.jpackage.xml, a hidden file.
+          include-hidden-files: true
+          retention-days: 1
+
+  package:
+    name: Pack Windows ZIP and MSI
+    needs: sign-exe
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        if: env.MSI_NAME != ''
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # jpackage needs WiX 3.x for the MSI.
+      - name: Install WiX Toolset
+        if: env.MSI_NAME != ''
+        shell: pwsh
+        run: choco install wixtoolset --no-progress -y
+
+      # Outside app-desktop/build, so no Gradle task can overwrite the signed image.
+      - name: Download checked app-image
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-image-checked
+          path: checked-image
+
+      - name: Create Windows ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path checked-image/KST4Contest -DestinationPath "dist/$env:ZIP_NAME" -Force
+
+      # -PwindowsAppImage (app-desktop/build.gradle.kts) makes packageMsi pack the
+      # checked image with jpackage --app-image. Without it, Compose would build a
+      # fresh image on Windows and the MSI would carry an unsigned launcher.
+      - name: Build Windows MSI from the checked app-image
+        if: env.MSI_NAME != ''
+        shell: pwsh
+        run: |
+          $image = (Resolve-Path checked-image/KST4Contest).Path
+          .\gradlew.bat -S :app-desktop:packageMsi "-PwindowsAppImage=$image"
+          $msi = @(Get-ChildItem -Path app-desktop/build/compose/binaries/main/msi -Filter *.msi -ErrorAction SilentlyContinue)
+          if ($msi.Count -ne 1) { throw "Expected one MSI from packageMsi, found $($msi.Count)" }
+          Copy-Item $msi[0].FullName "dist/$env:MSI_NAME"
+
+      - name: Upload package candidates
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-candidates
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-msi:
+    name: Sign Windows MSI
+    needs: [sign-exe, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      EXE_SIGNING: ${{ needs.sign-exe.outputs.signing }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download package candidates
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-candidates
+          path: dist
+
+      # The launcher and the MSI must carry the same signing state: a signed MSI
+      # around an unsigned launcher, or the reverse, would be a half-signed release.
+      - name: Check Certum configuration
+        id: certum
+        env:
+          CERTUM_ACCOUNT_EMAIL: ${{ secrets.CERTUM_ACCOUNT_EMAIL }}
+          CERTUM_TOTP_SEED: ${{ secrets.CERTUM_TOTP_SEED }}
+          CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
+        run: |
+          state=$(packaging/windows/sign.sh check)
+          case "$EXE_SIGNING:$state" in
+            verified:configured|missing:missing) ;;
+            *) echo '::error::Certum configuration changed between the signing jobs.'; exit 1 ;;
+          esac
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+
+      - name: Install signing build dependencies
+        if: steps.certum.outputs.state == 'configured' && env.MSI_NAME != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake pkg-config libssl-dev libcurl4-openssl-dev zlib1g-dev
+
+      - name: Prepare pinned signing tools
+        if: steps.certum.outputs.state == 'configured' && env.MSI_NAME != ''
+        run: packaging/windows/sign.sh prepare msi "$RUNNER_TEMP/windows-sign-tools"
+
+      - name: Sign and verify the MSI
+        if: steps.certum.outputs.state == 'configured' && env.MSI_NAME != ''
+        env:
+          CERTUM_ACCOUNT_EMAIL: ${{ secrets.CERTUM_ACCOUNT_EMAIL }}
+          CERTUM_TOTP_SEED: ${{ secrets.CERTUM_TOTP_SEED }}
+          CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
+        run: packaging/windows/sign.sh msi "$RUNNER_TEMP/windows-sign-tools" "dist/$MSI_NAME"
+
+      - name: Remove signing tools
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/windows-sign-tools"
+
+      - name: Upload Windows ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-zip
+          path: dist/${{ env.ZIP_NAME }}
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}
+
+      - name: Upload Windows MSI
+        if: env.MSI_NAME != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-msi
+          path: dist/${{ env.MSI_NAME }}
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}
+
+  # Checks the packages as Windows sees them: the Certum chain must be trusted by
+  # the Windows root store and the signature must carry a timestamp, or it would
+  # expire with the certificate.
+  verify:
+    name: Verify Windows signatures
+    needs: [sign-exe, sign-msi]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      SIGNING: ${{ needs.sign-exe.outputs.signing }}
+
+    steps:
+      - name: Download Windows ZIP
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-zip
+          path: zip
+
+      - name: Download Windows MSI
+        if: env.MSI_NAME != ''
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-msi
+          path: msi
+
+      - name: Verify ZIP and MSI
+        shell: pwsh
+        run: |
+          function Assert-Signed([string] $Path) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $Path
+            if ($env:SIGNING -eq 'verified') {
+              if ($signature.Status -ne 'Valid') { throw "$Path`: signature status $($signature.Status)" }
+              if (-not $signature.TimeStamperCertificate) { throw "$Path`: signature has no timestamp" }
+              Write-Host "$Path`: signed by $($signature.SignerCertificate.Subject)"
+            } elseif ($signature.Status -ne 'NotSigned') {
+              throw "$Path`: expected an unsigned file, found status $($signature.Status)"
+            } else {
+              Write-Host "::warning::$Path is unsigned"
+            }
+          }
+
+          Expand-Archive -LiteralPath "zip/$env:ZIP_NAME" -DestinationPath unpacked-zip
+          Assert-Signed unpacked-zip/KST4Contest/KST4Contest.exe
+
+          if ($env:MSI_NAME) {
+            $msi = (Resolve-Path "msi/$env:MSI_NAME").Path
+            Assert-Signed $msi
+            # An administrative install unpacks the MSI without installing it, which
+            # shows that the MSI carries the signed launcher and not a rebuilt one.
+            $target = Join-Path $PWD 'unpacked-msi'
+            $process = Start-Process msiexec.exe -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$target`"" -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "MSI extraction failed ($($process.ExitCode))" }
+            $launcher = @(Get-ChildItem -LiteralPath $target -Recurse -Filter KST4Contest.exe -File)
+            if ($launcher.Count -ne 1) { throw "Expected one KST4Contest.exe in the MSI, found $($launcher.Count)" }
+            Assert-Signed $launcher[0].FullName
+          }

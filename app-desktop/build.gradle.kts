@@ -197,3 +197,16 @@ compose.desktop {
         }
     }
 }
+
+/*
+ * CI signs the Windows launcher between createDistributable and packageMsi
+ * (.github/workflows/windows-package.yml). On Windows, Compose leaves the appImage of
+ * packageMsi unset and lets jpackage build a fresh, unsigned image from --input.
+ * Given -PwindowsAppImage=<dir of the KST4Contest app-image>, packageMsi packs that
+ * signed image with jpackage --app-image instead. Without the property nothing changes.
+ */
+providers.gradleProperty("windowsAppImage").orNull?.let { image ->
+    tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>()
+        .matching { it.name == "packageMsi" }
+        .configureEach { appImage.set(file(image)) }
+}
