@@ -9,8 +9,8 @@ name: Windows Packages
 #   1. Windows: createDistributable builds the unsigned app-image.
 #   2. Linux:   KST4Contest.exe, the jpackage launcher, is signed and verified.
 #   3. Windows: the ZIP is packed from the signed image, and packageMsi builds the
-#               MSI from the same image (-x createDistributable keeps the signed
-#               launcher; Compose passes that directory to jpackage --app-image).
+#               MSI from the same image (-PwindowsAppImage, see
+#               app-desktop/build.gradle.kts, passes it to jpackage --app-image).
 #   4. Linux:   the MSI is signed and verified.
 #   5. Windows: Get-AuthenticodeSignature checks the launcher in the ZIP, the MSI
 #               and the launcher inside the MSI.
@@ -215,25 +215,28 @@ jobs:
         shell: pwsh
         run: choco install wixtoolset --no-progress -y
 
+      # Outside app-desktop/build, so no Gradle task can overwrite the signed image.
       - name: Download checked app-image
         uses: actions/download-artifact@v8.0.2
         with:
           name: windows-image-checked
-          path: ${{ env.APP_IMAGE_DIR }}
+          path: checked-image
 
       - name: Create Windows ZIP
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "$env:APP_IMAGE_DIR/KST4Contest" -DestinationPath "dist/$env:ZIP_NAME" -Force
+          Compress-Archive -Path checked-image/KST4Contest -DestinationPath "dist/$env:ZIP_NAME" -Force
 
-      # -x createDistributable: the image downloaded above is the input; rebuilding
-      # it would replace the signed launcher with an unsigned one.
+      # -PwindowsAppImage (app-desktop/build.gradle.kts) makes packageMsi pack the
+      # checked image with jpackage --app-image. Without it, Compose would build a
+      # fresh image on Windows and the MSI would carry an unsigned launcher.
       - name: Build Windows MSI from the checked app-image
         if: env.MSI_NAME != ''
         shell: pwsh
         run: |
-          .\gradlew.bat -S :app-desktop:packageMsi -x :app-desktop:createDistributable
+          $image = (Resolve-Path checked-image/KST4Contest).Path
+          .\gradlew.bat -S :app-desktop:packageMsi "-PwindowsAppImage=$image"
           $msi = @(Get-ChildItem -Path app-desktop/build/compose/binaries/main/msi -Filter *.msi -ErrorAction SilentlyContinue)
           if ($msi.Count -ne 1) { throw "Expected one MSI from packageMsi, found $($msi.Count)" }
           Copy-Item $msi[0].FullName "dist/$env:MSI_NAME"
