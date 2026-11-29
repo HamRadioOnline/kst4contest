@@ -1,0 +1,42 @@
+{
+  "libp11": {
+    "linux-x86_64": {
+      "version": "0.4.21",
+      "url": "https://github.com/OpenSC/libp11/releases/download/libp11-0.4.21/libp11-0.4.21.tar.gz",
+      "sha256": "efdb523aef8613d447e6a2d38227d4b389866f4bcf4b503130acd7f759490847",
+      "source": "https://github.com/OpenSC/libp11/releases/download/libp11-0.4.21/libp11-0.4.21.tar.gz"
+    }
+  },
+  "osslsigncode": {
+    "linux-x86_64": {
+      "version": "2.16",
+      "url": "https://github.com/mtrojnar/osslsigncode/releases/download/2.16/osslsigncode-2.16.tar.gz",
+      "sha256": "ed22d02c600db04d3559c4c5dd2834c31e6acbbdebcadd34dca40806f8abf62c",
+      "source": "https://github.com/mtrojnar/osslsigncode/releases/download/2.16/osslsigncode-2.16.tar.gz"
+    }
+  },
+  "ssign": {
+    "linux-x86_64": {
+      "version": "0.1.11",
+      "url": "https://static.crates.io/crates/ssign/ssign-0.1.11.crate",
+      "sha256": "2116c9bc63d702fb4b9f8b66c549621dd955db9861173745aaf498b56ba63f51",
+      "source": "https://static.crates.io/crates/ssign/ssign-0.1.11.crate"
+    }
+  },
+  "ssign-pkcs11": {
+    "linux-x86_64": {
+      "version": "0.1.11",
+      "url": "https://github.com/Le-Syl21/ssign/releases/download/v0.1.11/ssign-pkcs11-linux-x86_64.tar.gz",
+      "sha256": "a42c341a2fa2d6c7c6c18609b524de845be22fedd5e8f52ee0158f11777253e7",
+      "source": "https://github.com/Le-Syl21/ssign/releases/download/v0.1.11/ssign-pkcs11-linux-x86_64.tar.gz"
+    }
+  },
+  "ssign-core": {
+    "linux-x86_64": {
+      "version": "0.1.8",
+      "url": "https://static.crates.io/crates/ssign-core/ssign-core-0.1.8.crate",
+      "sha256": "4bf469333bc1cb6d06b63b63f75845918cafac1a879efbcd8cb44130246bc1f1",
+      "source": "https://static.crates.io/crates/ssign-core/ssign-core-0.1.8.crate"
+    }
+  }
+}

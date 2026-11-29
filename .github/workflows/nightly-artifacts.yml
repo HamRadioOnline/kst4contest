@@ -14,7 +14,11 @@ on:
       - "gradle/**"
       - "gradlew"
       - "gradlew.bat"
+      - "packaging/windows/**"
+      - "packaging/release/**"
+      - "packaging/tools.lock.json"
       - ".github/workflows/nightly-artifacts.yml"
+      - ".github/workflows/windows-package.yml"
   workflow_dispatch:
 
 env:
@@ -124,58 +128,41 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  build-windows-zip:
-    name: Build Windows ZIP
-    runs-on: windows-latest
-    needs: test
+  # windows-package.yml takes the ZIP name as an input; the nightly name carries the
+  # version from gradle.properties and the short commit hash.
+  windows-nightly-name:
+    name: Resolve Windows nightly name
+    runs-on: ubuntu-latest
+    outputs:
+      zip_name: ${{ steps.name.outputs.zip_name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Resolve nightly version info
-        shell: pwsh
+        id: name
         run: |
-          $version = (Select-String -Path gradle.properties -Pattern '^version=').Line.Split('=')[1]
-          $shortSha = "${{ github.sha }}".Substring(0, 7)
-          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
-          Add-Content -Path $env:GITHUB_ENV -Value "SHORT_SHA=$shortSha"
-          Add-Content -Path $env:GITHUB_ENV -Value "ASSET_BASENAME=praktiKST-$version-$shortSha"
+          set -euo pipefail
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          [[ -n $version ]] || { echo "::error::No version in gradle.properties"; exit 1; }
+          echo "zip_name=praktiKST-${version}-${GITHUB_SHA::7}-windows-x64.zip" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Java 21
-        uses: actions/setup-java@v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Install WiX Toolset
-        shell: pwsh
-        run: choco install wixtoolset --no-progress -y
-
-      - name: Build app-image
-        shell: pwsh
-        run: |
-          .\gradlew.bat -S :app-desktop:createDistributable
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          # The next step reads dist/KST4Contest, so the Compose output goes
-          # there. The module list now lives in app-desktop/build.gradle.kts.
-          if (Test-Path dist/KST4Contest) { Remove-Item -Recurse -Force dist/KST4Contest }
-          Copy-Item -Recurse app-desktop/build/compose/binaries/main/app/KST4Contest dist/KST4Contest
-
-      - name: Create Windows ZIP
-        shell: pwsh
-        run: |
-          if (-not (Test-Path dist/KST4Contest)) {
-            throw "No Windows app-image produced by createDistributable"
-          }
-          Compress-Archive -Path dist/KST4Contest -DestinationPath "dist/$env:ASSET_BASENAME-windows-x64.zip" -Force
-
-      - name: Upload Windows artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-zip
-          path: dist/praktiKST-*-windows-x64.zip
-          retention-days: 14
+  # Signed ZIP only: a nightly MSI would carry the plain composePackageVersion, and two
+  # nightly MSIs could not be told apart. Without the Certum secrets, as in a fork, the
+  # ZIP ships unsigned.
+  build-windows-zip:
+    name: Windows ZIP
+    needs: [test, windows-nightly-name]
+    uses: ./.github/workflows/windows-package.yml
+    with:
+      zip_name: ${{ needs.windows-nightly-name.outputs.zip_name }}
+    secrets:
+      CERTUM_ACCOUNT_EMAIL: ${{ secrets.CERTUM_ACCOUNT_EMAIL }}
+      CERTUM_TOTP_SEED: ${{ secrets.CERTUM_TOTP_SEED }}
+      CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
 
   build-linux-appimage:
     name: Build Linux AppImage

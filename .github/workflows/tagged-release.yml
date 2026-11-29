@@ -143,74 +143,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Signed ZIP and MSI, built by windows-package.yml (Certum, packaging/windows/sign.sh).
+  # Without the Certum secrets, as in a fork, both ship unsigned.
+  #
+  # Stable tags only get the MSI (issue #61): it carries composePackageVersion
+  # from gradle.properties, so a beta MSI would have the same version as the
+  # following stable one. Windows Installer refuses to install an equal version
+  # over the installed one (jpackage's upgrade table only accepts strictly higher
+  # versions), so a beta tester could not move to the stable without uninstalling
+  # first. Betas therefore stay ZIP-only.
   build-windows-zip:
-    name: Build Windows ZIP and MSI
-    runs-on: windows-latest
+    name: Windows ZIP and MSI
     needs: test
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Install WiX Toolset
-        shell: pwsh
-        run: choco install wixtoolset --no-progress -y
-
-      - name: Build app-image
-        shell: pwsh
-        run: |
-          .\gradlew.bat -S :app-desktop:createDistributable
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          # The next step reads dist/KST4Contest, so the Compose output goes
-          # there. The module list now lives in app-desktop/build.gradle.kts.
-          if (Test-Path dist/KST4Contest) { Remove-Item -Recurse -Force dist/KST4Contest }
-          Copy-Item -Recurse app-desktop/build/compose/binaries/main/app/KST4Contest dist/KST4Contest
-
-      - name: Create Windows ZIP
-        shell: pwsh
-        run: |
-          if (-not (Test-Path dist/KST4Contest)) {
-            throw "No Windows app-image produced by createDistributable"
-          }
-          Compress-Archive -Path dist/KST4Contest -DestinationPath dist/praktiKST-${{ github.ref_name }}-windows-x64.zip -Force
-
-      - name: Upload Windows artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-zip
-          path: dist/praktiKST-${{ github.ref_name }}-windows-x64.zip
-
-      # Stable tags only (issue #61): the MSI carries composePackageVersion
-      # from gradle.properties, so a nightly or beta MSI would have the same
-      # version as the following stable one. Windows Installer refuses to
-      # install an equal version over the installed one (jpackage's upgrade
-      # table only accepts strictly higher versions), so a beta tester could
-      # not move to the stable without uninstalling first. Betas and nightlies
-      # therefore stay ZIP-only. jpackage needs WiX 3.x, installed above. The
-      # ZIP is unchanged and stays alongside.
-      - name: Build Windows MSI installer
-        if: ${{ !startsWith(github.ref_name, 'beta-') }}
-        shell: pwsh
-        run: |
-          .\gradlew.bat -S :app-desktop:packageMsi
-          $msi = Get-ChildItem -Path app-desktop/build/compose/binaries/main/msi -Filter *.msi -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $msi) {
-            throw "No Windows MSI produced by packageMsi"
-          }
-          Copy-Item $msi.FullName dist/KST4Contest-${{ github.ref_name }}-windows-x64.msi
-
-      - name: Upload Windows MSI artifact
-        if: ${{ !startsWith(github.ref_name, 'beta-') }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-msi
-          path: dist/KST4Contest-${{ github.ref_name }}-windows-x64.msi
+    uses: ./.github/workflows/windows-package.yml
+    with:
+      zip_name: praktiKST-${{ github.ref_name }}-windows-x64.zip
+      msi_name: ${{ !startsWith(github.ref_name, 'beta-') && format('KST4Contest-{0}-windows-x64.msi', github.ref_name) || '' }}
+    secrets:
+      CERTUM_ACCOUNT_EMAIL: ${{ secrets.CERTUM_ACCOUNT_EMAIL }}
+      CERTUM_TOTP_SEED: ${{ secrets.CERTUM_TOTP_SEED }}
+      CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
 
   build-linux-appimage:
     name: Build Linux AppImage
