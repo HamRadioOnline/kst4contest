@@ -312,14 +312,28 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 
 	private void toggleStationMapWindow() {
 		if (composeMainWindowState != null) {
-			kst4contest.view.compose.map.StationMapWindow.INSTANCE.toggle(composeMainWindowState, paletteStore, languageStore);
+			kst4contest.view.compose.map.StationMapWindow.INSTANCE.toggle(
+					composeMainWindowState,
+					paletteStore,
+					languageStore,
+					() -> {
+						requestLayoutSave();
+						return kotlin.Unit.INSTANCE;
+					});
 		}
 	}
 
 	private void showSelectedCallsignOnMap() {
 		if (composeMainWindowState != null) {
 			if (!kst4contest.view.compose.map.StationMapWindow.INSTANCE.isShowing()) {
-				kst4contest.view.compose.map.StationMapWindow.INSTANCE.toggle(composeMainWindowState, paletteStore, languageStore);
+				kst4contest.view.compose.map.StationMapWindow.INSTANCE.toggle(
+						composeMainWindowState,
+						paletteStore,
+						languageStore,
+						() -> {
+							requestLayoutSave();
+							return kotlin.Unit.INSTANCE;
+						});
 			}
 		}
 	}

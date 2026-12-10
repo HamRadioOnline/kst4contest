@@ -601,26 +601,71 @@ object StationMapWindow {
     
     fun isShowing(): Boolean = host.isOpen
     
+    /**
+     * Opens the map at the size stored in the profile, or closes it when it is open.
+     *
+     * Every resize is written back into the same preference array, so the next opening --
+     * in this session or after a restart -- uses the size the operator chose (issue #160).
+     *
+     * @param onSizeChanged called after a resize was written, so the host can persist the
+     * profile
+     */
     fun toggle(
         mainWindowState: MainWindowState,
-        paletteStore: PaletteStore? = null,
-        languageStore: kst4contest.view.i18n.LanguageStore? = null,
+        paletteStore: PaletteStore?,
+        languageStore: kst4contest.view.i18n.LanguageStore?,
+        onSizeChanged: () -> Unit,
     ) {
         if (isShowing()) {
             hide()
         } else {
+            val stored = mainWindowState.prefs.getGUIstationMapStageSceneSizeHW()
+            val size = startupSize(stored)
             show(
                 mainWindowState = mainWindowState,
                 darkMode = mainWindowState.prefs.isGUI_darkModeActive,
                 baseFontSizeSp = 12f,
                 paletteStore = paletteStore,
                 languageStore = languageStore,
-                widthDp = 1000f,
-                heightDp = 700f,
-                onResized = { w, h -> }
+                widthDp = size.width,
+                heightDp = size.height,
+                onResized = { width, height ->
+                    storeSize(stored, width, height)
+                    onSizeChanged()
+                },
             )
         }
     }
+
+    /**
+     * The size the map opens at, read from the profile's `GUIstationMapStageSceneSizeHW`.
+     *
+     * Despite the preference's name, index 0 is the width and index 1 the height: the
+     * default is `1000;800`, and the monitor window's array follows the same order. A
+     * missing, non-finite or non-positive entry falls back to the default for that side.
+     * Fitting the window to a smaller screen is left to the window host.
+     */
+    internal fun startupSize(stored: DoubleArray?): androidx.compose.ui.geometry.Size {
+        fun valid(index: Int): Double? =
+            stored?.getOrNull(index)?.takeIf { it.isFinite() && it > 0.0 }
+
+        return androidx.compose.ui.geometry.Size(
+            (valid(0) ?: DEFAULT_WIDTH_DP.toDouble()).toFloat(),
+            (valid(1) ?: DEFAULT_HEIGHT_DP.toDouble()).toFloat(),
+        )
+    }
+
+    /** Writes a resize into the profile's array, width first, as [startupSize] reads it. */
+    internal fun storeSize(stored: DoubleArray, width: Float, height: Float) {
+        if (stored.size < 2) {
+            return
+        }
+        stored[0] = width.toDouble()
+        stored[1] = height.toDouble()
+    }
+
+    private const val DEFAULT_WIDTH_DP = 1000f
+    private const val DEFAULT_HEIGHT_DP = 800f
 }
 
 /**
