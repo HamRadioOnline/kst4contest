@@ -24,12 +24,18 @@ internal const val FILTER_DIRECTION_GROUP_TAG = "filter-direction-group"
 internal const val FILTER_STATION_GROUP_TAG = "filter-station-group"
 internal const val FILTER_WORKED_GROUP_TAG = "filter-worked-group"
 internal const val FILTER_PROPAGATION_GROUP_TAG = "filter-propagation-group"
+internal const val FILTER_TOGGLE_TAG = "filter-toggle"
+internal const val FILTER_ACTIVE_COUNT_TAG = "filter-active-count"
 
 /**
  * The station filter bar above the station table.
  *
  * Compact surfaces keep related filters together while the outer flow rows still wrap
  * against the station panel's actual width.
+ *
+ * Folded ([collapsed]), only the toggle, the search field, the reset button and the number
+ * of other active filters remain, so the station table gets the space (#168). The toggle is
+ * shown only when [onToggleCollapsed] is given.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -40,6 +46,8 @@ fun StationFilterBar(
     onChanged: () -> Unit,
     onQtfDirectionChanged: (Double) -> Unit = {},
     onReset: (() -> Unit)? = null,
+    collapsed: Boolean = false,
+    onToggleCollapsed: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
@@ -66,6 +74,15 @@ fun StationFilterBar(
             verticalArrangement = Arrangement.spacedBy(1.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onToggleCollapsed != null) {
+                FilterButton(
+                    (if (collapsed) "\u25B8 " else "\u25BE ") + strings.filterToggle,
+                    on = false,
+                    modifier = Modifier.testTag(FILTER_TOGGLE_TAG),
+                    onClick = onToggleCollapsed,
+                )
+            }
+
             CompactTextField(
                 value = filters.searchText,
                 onValueChange = {
@@ -86,187 +103,199 @@ fun StationFilterBar(
                 }
             }
 
-            // Distance and bearing-width controls form one functional surface.
-            FilterGroupSurface(FILTER_DISTANCE_GROUP_TAG) {
-                FilterGroup {
+            if (collapsed) {
+                val hidden = filters.hiddenActiveFilterCount
+                if (hidden > 0) {
+                    Text(
+                        strings.filterActiveCount(hidden.toString()),
+                        style = compactControlTextStyle(),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag(FILTER_ACTIVE_COUNT_TAG),
+                    )
+                }
+            } else {
+                // Distance and bearing-width controls form one functional surface.
+                FilterGroupSurface(FILTER_DISTANCE_GROUP_TAG) {
+                    FilterGroup {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FilterGroup {
+                                CompactCheckbox(
+                                    checked = filters.maxQrbEnabled,
+                                    onCheckedChange = {
+                                        filters.maxQrbEnabled = it
+                                        onChanged()
+                                    },
+                                )
+                                Text(strings.filterShowOnlyQrb, style = compactControlTextStyle())
+                                CompactTextField(
+                                    value = if (filters.maxQrbKm.rem(1) == 0.0) {
+                                        filters.maxQrbKm.toInt().toString()
+                                    } else {
+                                        filters.maxQrbKm.toString()
+                                    },
+                                    onValueChange = {
+                                        val parsed = parseQrbKm(it)
+                                        if (parsed != null) {
+                                            filters.maxQrbKm = parsed
+                                            if (filters.maxQrbEnabled) onChanged()
+                                        } else if (it.isEmpty()) {
+                                            filters.maxQrbKm = 0.0
+                                            if (filters.maxQrbEnabled) onChanged()
+                                        }
+                                    },
+                                    modifier = Modifier.width(50.dp),
+                                )
+                            }
+                            FilterGroup {
+                                CompactCheckbox(
+                                    checked = filters.minQrbEnabled,
+                                    onCheckedChange = {
+                                        filters.minQrbEnabled = it
+                                        onChanged()
+                                    },
+                                )
+                                Text(strings.filterShowOnlyQrbAbove, style = compactControlTextStyle())
+                                CompactTextField(
+                                    value = if (filters.minQrbKm.rem(1) == 0.0) {
+                                        filters.minQrbKm.toInt().toString()
+                                    } else {
+                                        filters.minQrbKm.toString()
+                                    },
+                                    onValueChange = {
+                                        val parsed = parseQrbKm(it)
+                                        if (parsed != null) {
+                                            filters.minQrbKm = parsed
+                                            if (filters.minQrbEnabled) onChanged()
+                                        } else if (it.isEmpty()) {
+                                            filters.minQrbKm = 0.0
+                                            if (filters.minQrbEnabled) onChanged()
+                                        }
+                                    },
+                                    modifier = Modifier.width(50.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                FilterGroupSurface(FILTER_DIRECTION_GROUP_TAG) {
+                    FilterGroup {
+                        CompactCheckbox(
+                            checked = filters.qtfEnabled,
+                            onCheckedChange = {
+                                filters.qtfEnabled = it
+                                onChanged()
+                            },
+                        )
+                        Text(strings.filterShowOnlyQtf, style = compactControlTextStyle())
+                        CompactTextField(
+                            value = if (filters.qtfDegrees.rem(1) == 0.0) {
+                                filters.qtfDegrees.toInt().toString()
+                            } else {
+                                filters.qtfDegrees.toString()
+                            },
+                            onValueChange = {
+                                val parsed = parseQtfDegrees(it)
+                                if (parsed != null) {
+                                    filters.qtfDegrees = parsed
+                                    filters.bearing = null
+                                    onQtfDirectionChanged(parsed)
+                                    if (filters.qtfEnabled) onChanged()
+                                } else if (it.isEmpty()) {
+                                    filters.qtfDegrees = 0.0
+                                    filters.bearing = null
+                                    if (filters.qtfEnabled) onChanged()
+                                }
+                            },
+                            modifier = Modifier.width(50.dp),
+                        )
+                        Text("± BW/2", style = compactControlTextStyle())
+                    }
+
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(1.dp),
-                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        FilterGroup {
-                            CompactCheckbox(
-                                checked = filters.maxQrbEnabled,
-                                onCheckedChange = {
-                                    filters.maxQrbEnabled = it
-                                    onChanged()
-                                },
-                            )
-                            Text(strings.filterShowOnlyQrb, style = compactControlTextStyle())
-                            CompactTextField(
-                                value = if (filters.maxQrbKm.rem(1) == 0.0) {
-                                    filters.maxQrbKm.toInt().toString()
-                                } else {
-                                    filters.maxQrbKm.toString()
-                                },
-                                onValueChange = {
-                                    val parsed = parseQrbKm(it)
-                                    if (parsed != null) {
-                                        filters.maxQrbKm = parsed
-                                        if (filters.maxQrbEnabled) onChanged()
-                                    } else if (it.isEmpty()) {
-                                        filters.maxQrbKm = 0.0
-                                        if (filters.maxQrbEnabled) onChanged()
-                                    }
-                                },
-                                modifier = Modifier.width(50.dp),
-                            )
-                        }
-                        FilterGroup {
-                            CompactCheckbox(
-                                checked = filters.minQrbEnabled,
-                                onCheckedChange = {
-                                    filters.minQrbEnabled = it
-                                    onChanged()
-                                },
-                            )
-                            Text(strings.filterShowOnlyQrbAbove, style = compactControlTextStyle())
-                            CompactTextField(
-                                value = if (filters.minQrbKm.rem(1) == 0.0) {
-                                    filters.minQrbKm.toInt().toString()
-                                } else {
-                                    filters.minQrbKm.toString()
-                                },
-                                onValueChange = {
-                                    val parsed = parseQrbKm(it)
-                                    if (parsed != null) {
-                                        filters.minQrbKm = parsed
-                                        if (filters.minQrbEnabled) onChanged()
-                                    } else if (it.isEmpty()) {
-                                        filters.minQrbKm = 0.0
-                                        if (filters.minQrbEnabled) onChanged()
-                                    }
-                                },
-                                modifier = Modifier.width(50.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            FilterGroupSurface(FILTER_DIRECTION_GROUP_TAG) {
-                FilterGroup {
-                    CompactCheckbox(
-                        checked = filters.qtfEnabled,
-                        onCheckedChange = {
-                            filters.qtfEnabled = it
-                            onChanged()
-                        },
-                    )
-                    Text(strings.filterShowOnlyQtf, style = compactControlTextStyle())
-                    CompactTextField(
-                        value = if (filters.qtfDegrees.rem(1) == 0.0) {
-                            filters.qtfDegrees.toInt().toString()
-                        } else {
-                            filters.qtfDegrees.toString()
-                        },
-                        onValueChange = {
-                            val parsed = parseQtfDegrees(it)
-                            if (parsed != null) {
-                                filters.qtfDegrees = parsed
-                                filters.bearing = null
-                                onQtfDirectionChanged(parsed)
-                                if (filters.qtfEnabled) onChanged()
-                            } else if (it.isEmpty()) {
-                                filters.qtfDegrees = 0.0
-                                filters.bearing = null
-                                if (filters.qtfEnabled) onChanged()
+                        Bearing.entries.forEach { bearing ->
+                            FilterButton(
+                                bearing.name,
+                                on = filters.bearing == bearing,
+                                modifier = Modifier.width(Density.DIRECTION_BUTTON_WIDTH),
+                                horizontalPadding = Density.DIRECTION_BUTTON_HORIZONTAL_PADDING,
+                            ) {
+                                filters.toggleBearing(bearing)
+                                if (filters.bearing == bearing) {
+                                    onQtfDirectionChanged(bearing.degrees)
+                                }
+                                onChanged()
                             }
-                        },
-                        modifier = Modifier.width(50.dp),
-                    )
-                    Text("± BW/2", style = compactControlTextStyle())
+                        }
+                    }
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
-                ) {
-                    Bearing.entries.forEach { bearing ->
-                        FilterButton(
-                            bearing.name,
-                            on = filters.bearing == bearing,
-                            modifier = Modifier.width(Density.DIRECTION_BUTTON_WIDTH),
-                            horizontalPadding = Density.DIRECTION_BUTTON_HORIZONTAL_PADDING,
-                        ) {
-                            filters.toggleBearing(bearing)
-                            if (filters.bearing == bearing) {
-                                onQtfDirectionChanged(bearing.degrees)
+                FilterGroupSurface(FILTER_STATION_GROUP_TAG) {
+                    Text(strings.filterHide, style = compactControlTextStyle())
+                    FilterButton("wkdany", on = filters.hideWorkedAny) {
+                        filters.hideWorkedAny = !filters.hideWorkedAny
+                        onChanged()
+                    }
+                    WorkedBandFilter.entries.forEach { band ->
+                        if (band.modelBand in activeBands) {
+                            FilterButton(band.label, on = filters.isHideWorkedOn(band)) {
+                                filters.setHideWorkedOn(band, !filters.isHideWorkedOn(band))
+                                onChanged()
                             }
-                            onChanged()
                         }
                     }
-                }
-            }
-
-            FilterGroupSurface(FILTER_STATION_GROUP_TAG) {
-                Text(strings.filterHide, style = compactControlTextStyle())
-                FilterButton("wkdany", on = filters.hideWorkedAny) {
-                    filters.hideWorkedAny = !filters.hideWorkedAny
-                    onChanged()
-                }
-                WorkedBandFilter.entries.forEach { band ->
-                    if (band.modelBand in activeBands) {
-                        FilterButton(band.label, on = filters.isHideWorkedOn(band)) {
-                            filters.setHideWorkedOn(band, !filters.isHideWorkedOn(band))
-                            onChanged()
-                        }
+                    FilterButton(strings.filterInactiveStations, on = filters.hideInactive) {
+                        filters.hideInactive = !filters.hideInactive
+                        onChanged()
                     }
                 }
-                FilterButton(strings.filterInactiveStations, on = filters.hideInactive) {
-                    filters.hideInactive = !filters.hideInactive
-                    onChanged()
-                }
-            }
 
-            FilterGroupSurface(FILTER_WORKED_GROUP_TAG) {
-                Text(strings.filterShow, style = compactControlTextStyle())
-                FilterButton(strings.filterOnlyNewGrids, on = filters.onlyNewGrids) {
-                    filters.onlyNewGrids = !filters.onlyNewGrids
-                    onChanged()
+                FilterGroupSurface(FILTER_WORKED_GROUP_TAG) {
+                    Text(strings.filterShow, style = compactControlTextStyle())
+                    FilterButton(strings.filterOnlyNewGrids, on = filters.onlyNewGrids) {
+                        filters.onlyNewGrids = !filters.onlyNewGrids
+                        onChanged()
+                    }
+                    FilterButton(strings.filterGridColour, on = filters.gridColouring) {
+                        filters.gridColouring = !filters.gridColouring
+                    }
+                    FilterButton(strings.filterTropo, on = filters.tropoReachable) {
+                        filters.tropoReachable = !filters.tropoReachable
+                        onChanged()
+                    }
+                    FilterButton(strings.filterNewBands, on = filters.newBands) {
+                        filters.newBands = !filters.newBands
+                        onChanged()
+                    }
+                    FilterButton("AS next 5m", on = filters.airScoutNext5Min) {
+                        filters.airScoutNext5Min = !filters.airScoutNext5Min
+                        onChanged()
+                    }
                 }
-                FilterButton(strings.filterGridColour, on = filters.gridColouring) {
-                    filters.gridColouring = !filters.gridColouring
-                }
-                FilterButton(strings.filterTropo, on = filters.tropoReachable) {
-                    filters.tropoReachable = !filters.tropoReachable
-                    onChanged()
-                }
-                FilterButton(strings.filterNewBands, on = filters.newBands) {
-                    filters.newBands = !filters.newBands
-                    onChanged()
-                }
-                FilterButton("AS next 5m", on = filters.airScoutNext5Min) {
-                    filters.airScoutNext5Min = !filters.airScoutNext5Min
-                    onChanged()
-                }
-            }
 
-            FilterGroupSurface(FILTER_PROPAGATION_GROUP_TAG) {
-                FilterGroup {
-                    Text(strings.filterReachability, style = compactControlTextStyle())
-                    Form.inlineChoice(
-                        label = "",
-                        items = reachability.options,
-                        selected = reachability.selectedOption,
-                        describe = ReachabilityBandOption::label,
-                        onSelect = { reachability.selectBand(it.band) },
-                    )
-                    Form.button(
-                        text = strings.filterCalcSelected,
-                        enabled = reachability.canCalculate,
-                        onClick = { reachability.calculateSelected() },
-                    )
+                FilterGroupSurface(FILTER_PROPAGATION_GROUP_TAG) {
+                    FilterGroup {
+                        Text(strings.filterReachability, style = compactControlTextStyle())
+                        Form.inlineChoice(
+                            label = "",
+                            items = reachability.options,
+                            selected = reachability.selectedOption,
+                            describe = ReachabilityBandOption::label,
+                            onSelect = { reachability.selectBand(it.band) },
+                        )
+                        Form.button(
+                            text = strings.filterCalcSelected,
+                            enabled = reachability.canCalculate,
+                            onClick = { reachability.calculateSelected() },
+                        )
+                    }
                 }
             }
         }

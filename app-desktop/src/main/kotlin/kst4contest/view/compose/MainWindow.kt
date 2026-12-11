@@ -266,6 +266,8 @@ private fun StationColumn(
                         },
                         onQtfDirectionChanged = state::applyExplicitQtfFilterDirection,
                         onReset = state::resetStationFilters,
+                        collapsed = state.stationFilterCollapsed,
+                        onToggleCollapsed = state::toggleStationFilterCollapsed,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     HorizontalDivider(thickness = Density.HAIRLINE)

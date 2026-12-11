@@ -119,6 +119,19 @@ class MainWindowState(
         }
     }
 
+    /**
+     * Whether the station filter bar is folded down to its search line (#168). Read from
+     * the profile once and written back on every change.
+     */
+    var stationFilterCollapsed: Boolean by mutableStateOf(prefs.isGUI_stationFilterCollapsed)
+        private set
+
+    fun toggleStationFilterCollapsed() {
+        stationFilterCollapsed = !stationFilterCollapsed
+        prefs.isGUI_stationFilterCollapsed = stationFilterCollapsed
+        requestLayoutSave()
+    }
+
     fun resetStationFilters() {
         stationFilter.reset()
         stationFiltersChanged?.invoke()

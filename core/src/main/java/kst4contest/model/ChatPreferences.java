@@ -431,6 +431,9 @@ public class ChatPreferences {
 	private boolean GUIstationMapPathAnalysisVisible = true;
 	private boolean GUIstationMapClusteringEnabled = true;
 	private boolean GUIstationMapAlwaysOnTop = false;
+
+	/** Whether the station filter bar is folded down to its search line (issue #168). */
+	private boolean GUI_stationFilterCollapsed = false;
 	private final Map<String, Double> tableColumnWidths = new LinkedHashMap<>();
 
 	private static final String TAG_TABLE_COLUMN_WIDTH = "tableColumnWidth";
@@ -819,6 +822,14 @@ public class ChatPreferences {
 
 	public void setGUIstationMapAlwaysOnTop(boolean GUIstationMapAlwaysOnTop) {
 		this.GUIstationMapAlwaysOnTop = GUIstationMapAlwaysOnTop;
+	}
+
+	public boolean isGUI_stationFilterCollapsed() {
+		return GUI_stationFilterCollapsed;
+	}
+
+	public void setGUI_stationFilterCollapsed(boolean GUI_stationFilterCollapsed) {
+		this.GUI_stationFilterCollapsed = GUI_stationFilterCollapsed;
 	}
 
 	/**
@@ -2445,6 +2456,12 @@ public class ChatPreferences {
 			);
 			guiOptions.appendChild(GUIstationMapAlwaysOnTop);
 
+			Element GUI_stationFilterCollapsed = doc.createElement("GUI_stationFilterCollapsed");
+			GUI_stationFilterCollapsed.setTextContent(
+					String.valueOf(this.isGUI_stationFilterCollapsed())
+			);
+			guiOptions.appendChild(GUI_stationFilterCollapsed);
+
 			appendTableColumnWidths(doc, guiOptions);
 			appendWindowPositions(doc, guiOptions);
 
@@ -2536,6 +2553,8 @@ public class ChatPreferences {
 				String.valueOf(isGUIstationMapClusteringEnabled()));
 		upsertDirectChildText(document, guiOptions, "GUIstationMapAlwaysOnTop",
 				String.valueOf(isGUIstationMapAlwaysOnTop()));
+		upsertDirectChildText(document, guiOptions, "GUI_stationFilterCollapsed",
+				String.valueOf(isGUI_stationFilterCollapsed()));
 	}
 
 	private void appendTableColumnWidths(Document document, Element guiOptions) {
@@ -3298,6 +3317,7 @@ public class ChatPreferences {
 			 ***********************************************/
 			this.setGUIstationMapClusteringEnabled(true);
 			this.setGUIstationMapAlwaysOnTop(false);
+			this.setGUI_stationFilterCollapsed(false);
 			list = doc.getElementsByTagName("guiOptions");
 			if (list.getLength() != 0) {
 
@@ -3351,6 +3371,12 @@ public class ChatPreferences {
 								element,
 								false,
 								"GUIstationMapAlwaysOnTop"
+						));
+
+						this.setGUI_stationFilterCollapsed(getBooleanOrDefault(
+								element,
+								false,
+								"GUI_stationFilterCollapsed"
 						));
 
 						// Splitpane divider positions

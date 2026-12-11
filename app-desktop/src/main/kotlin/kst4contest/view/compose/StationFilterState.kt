@@ -157,6 +157,13 @@ class StationFilterState {
     fun isOn(filter: StationFilter): Boolean = switched[filter] == true
 
     /**
+     * How many filters hide stations beyond the search text, shown beside the folded
+     * filter bar (#168). The search is left out because the folded bar still shows it.
+     */
+    val hiddenActiveFilterCount: Int
+        get() = activeFilters.count { it != StationFilter.SEARCH_TEXT }
+
+    /**
      * Whether a station [qrb] km away passes the distance filters that are switched on.
      *
      * Both on make a range: `min < qrb <= max`. A station without a known distance is
