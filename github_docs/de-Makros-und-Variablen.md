@@ -56,6 +56,8 @@ pse call me at 144.388
 
 Die exakten Einträge `MYQRG` und `SECONDQRG` werden als QRG-Schaltflächen hervorgehoben. Sie fügen die aktuelle QRG der ersten beziehungsweise zweiten Chat-Kategorie ein.
 
+![Hervorgehobene QRG-Schaltflächen im Hauptfenster](qrg_buttons.png)
+
 Auch der Shortcut
 
 ```text
@@ -282,6 +284,8 @@ Ein sichtbarer, nicht aufgelöster Platzhalter ist eindeutiger als eine formal v
 ## Variablen im Beacon
 
 Ein öffentlicher Beacon besitzt keine ausgewählte Gegenstation. Deshalb können dort ausschließlich globale Variablen verwendet werden:
+
+![Beacon-Einstellungen mit Vorlagen für beide Chat-Kategorien](client_settings_window_beacon.png)
 
 - `MYQRG`
 - `MYQRGSHORT`

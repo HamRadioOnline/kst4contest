@@ -25,6 +25,8 @@ Ob die Verbindung lediglich als TCP-Verbindung besteht oder bereits vollständig
 
 Das Hauptfenster besteht aus mehreren Bereichen:
 
+![Hauptfenster von KST4Contest mit Chat-Ansichten, Benutzerliste, Filterleiste, AP-Timeline und Further-Info-Panel](main_window_overview.png)
+
 
 ### Statusleiste und Hinweise
 
@@ -334,6 +336,8 @@ Ein Klick auf einen der beiden Kandidaten wählt den dazugehörigen aktiven Chat
 
 Die Schaltfläche **more** öffnet ein separates Fenster mit bis zu 15 Kandidaten. Die Liste ist nach absteigendem Score sortiert. Ein Doppelklick wählt den betreffenden Kandidaten aus und schließt das Fenster.
 
+![Separates Kandidatenfenster (more) mit absteigend sortiertem Priority Score](top_priority_candidates_window.png)
+
 ![Priority Score, kompakte Kandidatenliste und Further-Info-Steuerung](priority_score_overview.png)
 
 > **Hinweis:** Dieser Screenshot zeigt noch die frühere Geometrie des Further-Info-Bereichs. Er wird nach der visuellen Prüfung des neuen scrollbar begrenzten Stationsbereichs ersetzt.
@@ -353,6 +357,8 @@ Herleitung und Grenzen: [Prioritätsscore und Prioritätsliste](de-Funktionen#pr
 Die AP-Timeline zeigt Chancen im kommenden Zeitfenster relativ zu jetzt. Die zurückhaltende Minutenachse läuft von `0 min` links bis `+30 min` rechts. Normalerweise erscheinen Marken in Fünf-Minuten-Schritten; bei wenig horizontalem Platz wird der Abstand vergrößert, damit die Beschriftungen lesbar bleiben.
 
 Die vier Kandidatenzeilen entsprechen direkt der vorhandenen Prioritätsauswahl: **Im Strahl 1**, **Im Strahl 2**, **Priorität 1** und **Priorität 2**. **Skeds** besitzen eine eigene Zeile. Die bisherige Farbcodierung, Antennenausrichtung und Auswahl einer Station per Klick bleiben erhalten.
+
+![AP-Timeline mit Kandidatenzeilen, Sked-Markierungen und Detail-Tooltip](sked_timeline.png)
 
 ---
 

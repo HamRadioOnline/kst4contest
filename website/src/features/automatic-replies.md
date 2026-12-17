@@ -52,6 +52,8 @@ and answers with the QRG belonging to the chat category in which the request was
 
 When both functions are enabled, a recognised QRG request receives the QRG reply only. It does not additionally trigger the general answer.
 
+![Automatic private reply and QRG reply configuration in Messagehandling settings](/manual/assets/client_settings_window_messagehandling.png)
+
 ## Category and callsign remain part of the message
 
 An automatic reply is addressed to the complete callsign of the sender, including any visible suffix. It is also sent through the same chat category as the incoming message.

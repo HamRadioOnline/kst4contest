@@ -10,47 +10,62 @@ visitorCount: true
   <canvas class="hero-radio-fx" data-hero-radio-fx aria-hidden="true"></canvas>
   <div class="hero-fx-vignette" aria-hidden="true"></div>
 
-  <div class="hero-copy">
-    <p class="badge">ON4KST contest workflow for 144 MHz and above</p>
-    <h1>KST4Contest</h1>
+  <div class="hero-split-inner">
+    <div class="hero-copy">
+      <p class="badge">ON4KST contest workflow · 144 MHz &amp; above</p>
+      <h1>KST4Contest</h1>
 
-    <p class="lead">
-      KST4Contest is an ON4KST client for VHF, UHF and SHF contest operation
-      on 144 MHz and above. It keeps active stations, frequencies, skeds and
-      aircraft-scatter opportunities in view while connecting chat information
-      with logger and station interfaces.
-    </p>
+      <p class="lead">
+        KST4Contest is an ON4KST client for VHF, UHF and SHF contest operation
+        on 144 MHz and above. It keeps active stations, frequencies, skeds and
+        aircraft-scatter opportunities in view while connecting chat information
+        with logger and station interfaces.
+      </p>
 
-    <p>
-      The client helps the operator choose the next useful station and prepare
-      the next operating step. It does not automate the radio contact itself.
-    </p>
+      <p class="hero-note">
+        The client helps the operator choose the next useful station and prepare
+        the next operating step. It does not automate the radio contact itself.
+      </p>
 
-    <div class="actions">
-      <a class="button" href="/download/">Download KST4Contest</a>
-      <a class="button secondary" href="/manual/">Read the manual</a>
-      <a class="button ghost" href="https://github.com/HamRadioOnline/kst4contest">View source code</a>
-    </div>
-  </div>
-
-  <div class="hero-panel">
-    <div class="terminal-bar">
-      <span></span><span></span><span></span>
-      <strong>Contest information ready for the next decision</strong>
+      <div class="actions">
+        <a class="button" href="/download/">Download KST4Contest</a>
+        <a class="button secondary" href="/manual/">Read the manual</a>
+        <a class="button ghost" href="https://github.com/HamRadioOnline/kst4contest">View source code</a>
+      </div>
     </div>
 
-    <div class="mock-grid">
-      <div class="mini-card">
-        <strong>Active stations and QRGs</strong>
-        <small>Chat messages, recognised frequencies and known bands stay connected to the station.</small>
+    <div class="hero-panel">
+      <div class="panel-bar">
+        <span class="panel-bar-title">
+          <span class="status-dot" aria-hidden="true"></span>
+          144/432 MHz · Microwave · AirScout
+        </span>
+        <a class="panel-bar-link" href="/screenshots/">All screenshots →</a>
       </div>
-      <div class="mini-card">
-        <strong>Skeds and AP windows</strong>
-        <small>Scheduled contacts and AirScout timing remain visible while the contest continues.</small>
-      </div>
-      <div class="mini-card">
-        <strong>Logger and station status</strong>
-        <small>Worked information, the current TRX QRG and rotor direction inform the same workflow.</small>
+
+      <a class="hero-shot-link" href="/screenshots/" aria-label="Inspect KST4Contest screenshots">
+        <img
+          class="hero-shot-image"
+          src="/assets/completeViewDark.png"
+          alt="KST4Contest dark operator interface with ON4KST chat, prioritised station list, AirScout timing and sked timeline"
+          width="1920"
+          height="1040"
+          fetchpriority="high">
+      </a>
+
+      <div class="hero-summary-strip">
+        <div class="hero-summary-item">
+          <strong>Active stations &amp; QRGs</strong>
+          <small>Messages, detected frequencies and known bands stay linked to each station.</small>
+        </div>
+        <div class="hero-summary-item">
+          <strong>Skeds &amp; AP windows</strong>
+          <small>Scheduled contacts and AirScout timing stay visible in the timeline.</small>
+        </div>
+        <div class="hero-summary-item">
+          <strong>Logger &amp; station sync</strong>
+          <small>Worked status, TRX QRG and rotor heading feed the same workflow.</small>
+        </div>
       </div>
     </div>
   </div>
@@ -58,12 +73,14 @@ visitorCount: true
 
 {% if collections.latestNews.length %}
   {% set latestPost = collections.latestNews[0] %}
-  <section class="section narrow" aria-labelledby="latest-news-heading">
-    <article class="card">
-      <p class="eyebrow">Latest news · {{ latestPost.date | readableDate }}</p>
-      <h2 id="latest-news-heading"><a href="{{ latestPost.url }}">{{ latestPost.data.title }}</a></h2>
-      <p>{{ latestPost.data.summary }}</p>
-      <a href="{{ latestPost.url }}">Open this update →</a>
+  <section class="section" aria-labelledby="latest-news-heading">
+    <article class="news-strip">
+      <div class="news-strip-body">
+        <p class="eyebrow">Latest news · {{ latestPost.date | readableDate }}</p>
+        <h2 id="latest-news-heading"><a href="{{ latestPost.url }}">{{ latestPost.data.title }}</a></h2>
+        <p>{{ latestPost.data.summary }}</p>
+      </div>
+      <a class="news-strip-action" href="{{ latestPost.url }}">Open update →</a>
     </article>
   </section>
 {% endif %}
@@ -79,7 +96,7 @@ visitorCount: true
     </p>
   </div>
 
-  <div class="grid">
+  <div class="grid grid-3">
     <article class="card">
       <h3>Keep track of chat and active stations</h3>
       <p>
@@ -107,35 +124,37 @@ visitorCount: true
 </section>
 
 <section class="section">
-  <div class="section-heading">
-    <p class="eyebrow">What the chat data showed</p>
-    <h2>Useful detail makes a reply easier</h2>
-    <p>
-      Archived ON4KST chat logs from several IARU contests in the preceding two
-      years were analysed. The concrete example comes from the July 2025 contest
-      and combines the 144/432 MHz and Microwave categories. It compares sked
-      requests with the replies and sked windows they produced.
-    </p>
-    <p>
-      The text analysis considered action and sked words, frequency, timing,
-      beam direction, aircraft-scatter information, locator, mode and courtesy
-      or anchor words. Within this sample, requests containing AP and beam
-      information were associated with an almost 30% higher chat reply rate
-      than short, unspecific requests such as “Hi noname, try 2m?”.
-    </p>
-    <p>
-      This measures chat replies, not completed QSOs. It is a correlation within
-      the investigated sample, not general proof of causation and not a promise
-      that an individual sked will succeed. The practical point is modest:
-      information that can be used immediately saves the other operator from
-      having to ask for it first. KST4Contest supplies part of that context when
-      preparing messages and skeds.
-    </p>
-    <p>
-      Source: Marc Fröhlich, “Chat-Mining: Jagdinstinkte wecken mit KST4Contest”,
-      conference paper for GHz-Tagung Dorsten 2026, section “Erfolgsrezept”.
-      <a href="/background/#paper-2026">Read the background and download the paper</a>.
-    </p>
+  <div class="study-panel">
+    <div class="section-heading">
+      <p class="eyebrow">What the chat data showed</p>
+      <h2>Useful detail makes a reply easier</h2>
+      <p>
+        Archived ON4KST chat logs from several IARU contests in the preceding two
+        years were analysed. The concrete example comes from the July 2025 contest
+        and combines the 144/432 MHz and Microwave categories. It compares sked
+        requests with the replies and sked windows they produced.
+      </p>
+      <p>
+        The text analysis considered action and sked words, frequency, timing,
+        beam direction, aircraft-scatter information, locator, mode and courtesy
+        or anchor words. Within this sample, requests containing AP and beam
+        information were associated with an almost 30% higher chat reply rate
+        than short, unspecific requests such as “Hi noname, try 2m?”.
+      </p>
+      <p>
+        This measures chat replies, not completed QSOs. It is a correlation within
+        the investigated sample, not general proof of causation and not a promise
+        that an individual sked will succeed. The practical point is modest:
+        information that can be used immediately saves the other operator from
+        having to ask for it first. KST4Contest supplies part of that context when
+        preparing messages and skeds.
+      </p>
+      <p>
+        Source: Marc Fröhlich, “Chat-Mining: Jagdinstinkte wecken mit KST4Contest”,
+        conference paper for GHz-Tagung Dorsten 2026, section “Erfolgsrezept”.
+        <a href="/background/#paper-2026">Read the background and download the paper</a>.
+      </p>
+    </div>
   </div>
 </section>
 
@@ -150,7 +169,7 @@ visitorCount: true
     </p>
   </div>
 
-  <div class="grid">
+  <div class="grid grid-3">
     <article class="card feature-card">
       <h3><a href="/features/global-message-views/">Chat overview and station filters</a></h3>
       <p>Separate global and private views keep the traffic readable, while station filters narrow the candidate list without hiding the underlying chat context.</p>

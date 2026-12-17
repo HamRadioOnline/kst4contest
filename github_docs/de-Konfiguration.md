@@ -24,6 +24,12 @@ Der Assistent fragt:
 6. **Rotor und AirScout** – je ein Schalter; Host, Port und Kennungen erscheinen erst, wenn er gesetzt ist.
 7. **Zusammenfassung** – erst **Speichern** schreibt die Einstellungen. **Speichern und verbinden** meldet danach gleich am Chat an.
 
+![Einrichtungsassistent: Anmeldung am ON4KST-Chat](setup_wizard_login.png)
+
+![Einrichtungsassistent: Standort, aktive Bänder und Chat-Kategorien](setup_wizard_site.png)
+
+![Einrichtungsassistent: Zusammenfassung vor dem Speichern](setup_wizard_summary.png)
+
 Sobald die Pflichtangaben gültig sind – Anzeigename, Anmeldung, Locator, mindestens ein Band, die Chatkategorie und bei eingeschaltetem Zweitchat dessen Kategorie –, führt **Fertig** direkt zur Zusammenfassung. Die Schritte 4 bis 6 lassen sich also überspringen. Steht auf einer dieser Seiten schon ein ungültiger Wert, etwa ein Port außerhalb des Bereichs, muss er erst berichtigt werden.
 
 Eine **neu eingerichtete** Station bekommt nur eingeschaltet, was im Assistenten bejaht wurde. Die mitgelieferte Vorlage hat Logabgleich, Frequenzübernahme, DX-Cluster-Server und AirScout an; der Assistent schaltet ab, was nicht gewählt wurde, und nennt es in der Zusammenfassung unter „Wird abgeschaltet".
@@ -163,6 +169,8 @@ Die Werte bleiben technische Abschätzungen. Aktuelle Ausbreitungsbedingungen, l
 
 Drei Methoden stehen zur Verfügung, um gearbeitete Stationen automatisch zu markieren. Details: [Log-Synchronisation](de-Log-Synchronisation).
 
+![Einstellungen für die Log-Synchronisation](client_settings_window_logsync.png)
+
 ### Universal File Based Callsign Interpreter (Simplelogfile)
 
 Liest die ausgewählte Textdatei einmal pro Minute mit einem fest eingebauten Rufzeichenmuster. Die Treffer werden auf Basisrufzeichen normalisiert und setzen für alle aktiven Varianten nur den globalen Worked-Status. Band- und Locatorinformationen können daraus nicht abgeleitet werden. Die Funktion eignet sich als Fallback für Logprogramme ohne unterstützte Netzwerkschnittstelle. Vor der Verwendung sollte deshalb geprüft werden, ob das eingesetzte Logprogramm bereits eine der unterstützten Netzwerkschnittstellen bereitstellt.
@@ -264,7 +272,7 @@ Im Reiter **AirScout** wird die UDP-Verbindung zwischen KST4Contest und AirScout
 
 Vorausgesetzt wird AirScout `0.9.9.5` oder neuer.
 
-![AirScout-Einstellungen in KST4Contest](as_plane_feed_3.png){ width=85% }
+![AirScout-Einstellungen in KST4Contest](client_settings_window_airscout.png)
 
 ### Einstellungen der UDP-Verbindung
 
@@ -965,6 +973,8 @@ Im Reiter **GUI** lassen sich zwei Zusatzinformationen der Bandspalten ein- oder
 
 ## Worked Station Database Settings (Gearbeitete-Stationen-Datenbank)
 
+![Reiter Workedstn database mit gearbeiteten Stationen pro Band und Reset-Funktion](client_settings_window_workeddb.png)
+
 Die interne SQLite-Datenbank speichert die contestbezogenen Zustände unabhängig von der Datenbank des Logprogramms:
 
 - globaler Worked-Status eines Rufzeichens,
@@ -1016,6 +1026,8 @@ Ein Wechsel zwischen beiden Einstellungen verschiebt keine Daten. Bereits gesamm
 
 Der Reiter **Profiles** im Einstellungsfenster zeigt alle Profile mit Name, Art der Worked-Daten und letzter Benutzung.
 
+![Reiter Profiles zur Verwaltung mehrerer Operator-Profile](client_settings_window_profiles.png)
+
 - **New profile...** legt ein Profil an. Es startet **ohne Rufzeichen und ohne Passwort**; beides wird anschließend im Reiter **Station** eingetragen.
 - **Duplicate...** übernimmt die komplette Konfiguration des gewählten Profils — Antenne, Locator, Layout, Beacon, Integrationen — **außer Rufzeichen und Passwort**. Gearbeitete Stationen werden nie mitkopiert.
 - **Rename...** ändert nur den angezeigten Namen. Verzeichnisse und Dateien bleiben unberührt.
@@ -1027,6 +1039,8 @@ Der Reiter **Profiles** im Einstellungsfenster zeigt alle Profile mit Name, Art 
 
 - Solange nur **ein** Profil existiert, fragt KST4Contest beim Start **nichts** und startet wie bisher. Es wird auch keine Profil-Registry angelegt. Erst das Anlegen des zweiten Profils erzeugt `~/.praktiKST/profiles.xml`.
 - Ab **zwei** Profilen erscheint beim Start eine kleine Auswahl. Das zuletzt benutzte Profil ist vorausgewählt, **Enter** oder ein Doppelklick starten sofort.
+
+![Profilauswahl beim Start von KST4Contest](operator_profile_picker.png)
 - Der Aufrufparameter `--profile=<Name>` überspringt die Auswahl und startet direkt das genannte Profil. Erlaubt sind die Profil-ID und der angezeigte Name, Groß- und Kleinschreibung spielen keine Rolle. Ein unbekannter Name führt zu einem Hinweis und danach zur normalen Auswahl — der Start wird nie verweigert.
 
 ### Profil im laufenden Betrieb wechseln
@@ -1046,6 +1060,8 @@ Das ON4KST-Passwort steht wie bisher im Klartext in der `preferences.xml` des je
 Mit welchem Farbschema KST4Contest startet, legt jedes Operator-Profil selbst fest: im Reiter **GUI** unter **Design** mit **Light mode** oder **Dark mode**. Die Auswahl wirkt, sobald sie übernommen ist, und wird mit **Save Settings** in der `preferences.xml` des Profils gespeichert.
 
 Für einen kurzen Wechsel während des Betriebs gibt es **Windows → Use dark mode design** und **Windows → Use default mode design**. Diese Umschaltung gilt nur bis zum nächsten Start oder Profilwechsel; danach gilt wieder die Einstellung im Reiter **GUI**.
+
+![Reiter Colours zur Anpassung der Oberflächenfarben des aktiven Designs](client_settings_window_colours.png)
 
 ---
 

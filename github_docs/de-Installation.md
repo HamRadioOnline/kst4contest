@@ -329,6 +329,10 @@ KST4Contest speichert seine Einstellungen und weitere lokale Arbeitsdateien im B
 
 Beachte die Schreibweise `.praktiKST` mit großem `KST`. Unter Linux und macOS wird zwischen Groß- und Kleinschreibung unterschieden. `.praktikst` wäre dort schlicht ein anderes Verzeichnis.
 
+![Einrichtungsassistent beim ersten Start: Standort, Bänder und Chat-Kategorien](setup_wizard_site.png)
+
+![Einrichtungsassistent: Zusammenfassung und direkter Start mit „Save and connect“](setup_wizard_summary.png)
+
 Ein Programmupdate entfernt dieses Verzeichnis nicht. Trotzdem ist es sinnvoll, vor größeren Versionswechseln oder umfangreichen Änderungen an der Konfiguration eine Sicherung davon anzulegen.
 
 ---

@@ -48,6 +48,8 @@ Antenna beamwidth and maximum distance depend on the station. At DM5M, for examp
 
 Use **Save Settings** for permanent changes. After connecting, the `LINK` indicator should be green. Only then have login and user-list synchronisation been completed.
 
+![Status bar with green LINK indicator after completed synchronisation](connection_status_indicator.png)
+
 ### Automatic Replies
 
 The automatic QRG reply is part of the active contest workflow. It answers repeated QRG requests and removes some routine work from the chat operator.
@@ -107,11 +109,15 @@ Shortcuts and snippets should cover the messages required regularly, for example
 
 Further details are available under [Macros and Variables](en-Macros-and-Variables).
 
+![Highlighted QRG shortcut buttons in the main window](qrg_buttons.png)
+
 ---
 
 ## Selecting Candidates
 
 The user list can be reduced to the current operating situation by combining QTF, QRB, Worked, band, activity, New Bands, Tropo and AirScout filters.
+
+![Filter bar for direction, distance, Worked status and new bands](filter_bar_wrapped.png)
 
 The priority list and AP timeline add further context:
 
@@ -176,6 +182,10 @@ CQ operation or the next sked can continue immediately after the attempt.
 
 Enter a sked with the band actually intended for the contact and a realistic time. KST4Contest adds it to its internal sked management and takes it into account for reminders, the timeline and priority calculation.
 
+![Sked controls in the Further Info section](sked_controls.png)
+
+![AP and sked timeline in the main window](sked_timeline.png)
+
 Skeds are maintained only for the current programme session. They are not a persistent replacement for the contest log or operating notes.
 
 If the Win-Test connection is enabled, KST4Contest additionally attempts to pass the sked to Win-Test. If no usable QRG exists or the band does not match, the internal sked remains available. Only the additional handover may be skipped.
@@ -200,11 +210,15 @@ The available detail depends on the log source. Some interfaces provide band, QR
 
 Immediately after every log entry, check whether another common, locally enabled and unworked band is available for the same station. KST4Contest indicates this through `BAND+` and the station’s band information where the available data permits such an evaluation.
 
+![Per-band Worked status and remaining open bands in the user list](worked_band_status.png)
+
 This check is useful in every form of multiband operation. The remote station can be coordinated directly to another band with a specific band and frequency before it turns its antenna away or starts another sked.
 
 In plain terms: check the next possible QSO while the remote station is still available and the common context still exists.
 
 If the station is not actually QRV on an indicated band, mark that band as NOT QRV. This removes the unusable opportunity from filters and evaluation instead of allowing it to reappear after every update.
+
+![Per-band NOT-QRV marks in the Further Info panel](not_qrv_controls.png)
 
 ---
 
@@ -258,6 +272,8 @@ Another particularly consistent operating method uses the station map as a geogr
 6. Log synchronisation updates the Worked state, and the filter removes the station from both the user list and the map.
 
 The map consequently becomes a spatial list of the stations still to be worked. This workflow is optional. It requires reliable log synchronisation and a working DX Cluster connection and is mainly useful for operators who deliberately want to organise the contest in this geographical way.
+
+![Station map with selected path, antenna sector and active QRB filter range](station_map_spatial_filters.png)
 
 [Watch G1YBB demonstrate this workflow.](https://www.youtube.com/watch?v=lMQZMiSHlUI)
 

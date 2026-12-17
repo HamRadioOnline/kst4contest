@@ -6,6 +6,8 @@ KST4Contest ist ein Desktop-Client für den [ON4KST-Chat](https://www.on4kst.org
 
 Entwickelt wird KST4Contest von **DO5AMF (Marc Fröhlich)**, Operator bei DM5M und (seit Mai 2025) **DN9APW (Philipp Wagner)**. Der Quellcode ist öffentlich auf [GitHub](https://github.com/HamRadioOnline/kst4contest) verfügbar.
 
+![Gesamtansicht von KST4Contest mit ON4KST-Chat, Benutzerliste, Prioritätsscore, AP-Timeline und Stationsdetails](main_window_overview.png)
+
 ---
 
 ## Wozu braucht man einen eigenen ON4KST-Client?
@@ -35,6 +37,8 @@ Das Programm entscheidet jedoch nicht, welches QSO tatsächlich möglich ist. De
 - **Stationen und Funkwege darstellen:** Die Stationskarte zeigt aktive Chatmember, Locator-Felder, Antennenrichtungen und den Weg zur ausgewählten Station. Für ausgewählte Verbindungen kann außerdem ein Geländeprofil berechnet werden.
 
 Die Funktionen greifen ineinander. Eine erkannte Frequenz kann beispielsweise einem aktiven Band zugeordnet werden, der Worked-Status stammt aus dem Log, Aircraft-Scatter-Daten ergänzen die zeitliche Bewertung und der daraus berechnete Score beeinflusst die Prioritätsliste. Fehlende oder veraltete Eingangsdaten können deshalb auch das Ergebnis beeinflussen.
+
+![Stationskarte mit aktivem Funkweg, Antennenrichtung und Geländeprofil](station_map_path_analysis.png)
 
 ---
 

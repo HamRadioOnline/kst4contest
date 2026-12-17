@@ -55,11 +55,15 @@ STATUS packets can also update the local QRG when QRG synchronisation is enabled
 
 Win-Test can additionally receive skeds created in KST4Contest. The handover only takes place when a QRG matching the selected band can be determined. No fixed fallback frequency is inserted merely to make the packet technically valid.
 
+![Sked handed over from KST4Contest to Win-Test](/manual/assets/wintest_sked_handover.png)
+
 > The band-aware sked handover and explicit `SSB`/`CW` selection are included from v1.42 onwards.
 
 ## Stored state and limitations
 
 Worked, NOT-QRV and worked-grid information received through the network interfaces, together with manual marks, is stored in the internal SQLite database and restored after a restart. Contest-related records expire automatically after three days.
+
+![Workedstn database tab showing worked callsigns per band and reset controls](/manual/assets/client_settings_window_workeddb.png)
 
 Simplelogfile marks follow a different data flow: they remain runtime state derived from the selected file. The file is read again after a restart and has no automatic contest reset. A database reset does not change or empty it. Callsigns contained in the file are marked as worked again during the next evaluation within one minute.
 

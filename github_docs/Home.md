@@ -9,6 +9,8 @@ Developed by / Entwickelt von:
 - **DO5AMF (Marc Fröhlich)**, operator at / Operator bei **DM5M**
 - **DN9APW (Philipp Wagner)**, developer since / Entwickler seit Mai 2025
 
+![KST4Contest main window with ON4KST chat, prioritised station list, AirScout timing and timeline](main_window_overview.png)
+
 ---
 
 ## Language / Sprache

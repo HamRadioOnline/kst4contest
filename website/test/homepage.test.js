@@ -118,3 +118,46 @@ test("footer and download page expose background and conference papers", () => {
         download.indexOf('<div class="channel-panel" data-channel="nightly">')
     );
 });
+
+test("manual page template computes dynamic title, lang and description via eleventyComputed", () => {
+    const template = fs.readFileSync(
+        path.join(__dirname, "../src/manual-pages/manual-page.njk"),
+        "utf8"
+    );
+
+    assert.match(template, /^eleventyComputed:\s*$/m);
+    assert.match(template, /^\s+lang:\s*"\{\{\s*manual\.lang\s*\}\}"$/m);
+    assert.match(template, /^\s+title:\s*"\{\{\s*manual\.title\s*\}\}\s*\|\s*KST4Contest Manual"$/m);
+    assert.match(template, /^\s+description:\s*"\{\{\s*manual\.summary\s*\}\}"$/m);
+});
+
+test("markdown tables are wrapped in table-scroll and label cells for mobile readability", () => {
+    const markdownIt = require("markdown-it");
+    const md = markdownIt();
+    eleventyConfig.configureResponsiveTables(md);
+
+    const html = md.render([
+        "| Betriebssystem | Paket | Typischer Dateiname |",
+        "|---|---|---|",
+        "| Windows x64 | MSI-Installer | `KST4Contest.msi` |"
+    ].join("\n"));
+
+    assert.match(html, /^<div class="table-scroll"><table>/);
+    assert.match(html, /<\/table>\s*<\/div>\s*$/);
+    assert.match(html, /<td data-label="Betriebssystem">Windows x64<\/td>/);
+    assert.match(html, /<td data-label="Paket">MSI-Installer<\/td>/);
+    assert.match(html, /<td data-label="Typischer Dateiname"><code>KST4Contest\.msi<\/code><\/td>/);
+});
+
+test("standalone markdown images render as clickable figures with captions", () => {
+    const markdownIt = require("markdown-it");
+    const md = markdownIt();
+    eleventyConfig.configureResponsiveFigures(md);
+
+    const html = md.render("![Status bar indicator](/manual/assets/connection_status_indicator.png)");
+
+    assert.match(html, /<figure class="manual-figure">/);
+    assert.match(html, /<a class="manual-figure-link" href="\/manual\/assets\/connection_status_indicator\.png"/);
+    assert.match(html, /<img src="\/manual\/assets\/connection_status_indicator\.png" alt="Status bar indicator" loading="lazy" decoding="async">/);
+    assert.match(html, /<figcaption class="manual-figure-caption">Status bar indicator<\/figcaption>/);
+});

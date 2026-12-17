@@ -36,6 +36,10 @@ The **Antenna Beamwidth** configured under the Station settings is the complete 
 
 ON4KST does not supply antenna data for the remote station. KST4Contest therefore also uses the locally configured beamwidth as an approximation for station A. This is not a measurement of the station's actual antenna direction. It is a deliberately simple geometrical assumption.
 
+![Geometry of the assumed antenna corridors for directed messages](directional_opportunity_geometry.png)
+
+![Detected directional opportunity highlighted in green and bold in the user list](direction_opportunity_highlight.png)
+
 An automatic DX Cluster spot is created only when all of the following conditions are met:
 
 1. A directed message between two other stations has been detected.
@@ -63,6 +67,8 @@ This manual action does not require a previously detected directed message. The 
 - a usable QRG for the selected map station.
 
 This lets the operator send an already selected station to the bandmap even when the conditions for an automatic directional spot are not present. Map operation is described under [Station Map](en-User-Interface#station-map).
+
+![Station map with detail panel for triggering a manual cluster spot](station_map_path_analysis.png)
 
 Both automatic and manual spots are sent only to clients connected to KST4Contest. They are not forwarded to a public Internet cluster.
 
@@ -203,6 +209,8 @@ An automatic comment with AirScout information may look like this:
 ```text
 JO51HK AP 1m/100%;4m/75%
 ```
+
+![Separate monitor window for local DX Cluster traffic and directed messages](cluster_qso_monitor.png)
 
 ---
 

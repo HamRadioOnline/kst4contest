@@ -68,6 +68,8 @@ Unsupported ON4KST categories are ignored. They must not silently turn into a 14
 
 If no usable result remains, KST4Contest omits the AirScout request for that station.
 
+![AirScout UDP and automatic per-station band selection settings](/manual/assets/client_settings_window_airscout.png)
+
 ## What does AirScout return?
 
 AirScout replies with the aircraft currently considered relevant for the requested path. For each aircraft, KST4Contest receives information including:
@@ -122,6 +124,8 @@ The request uses:
 The local ON4KST suffix is removed before the path request because AirScout expects the actual station callsign rather than a chat-specific login suffix.
 
 If the selected station has no usable locator or no propagation frequency can be determined, the request is omitted. Opening an impressive empty AirScout window would not add much information.
+
+![KST4Contest alongside the opened AirScout path window for the selected station](/manual/assets/airscout_live_overview.png)
 
 ## Several clients in the same network
 

@@ -24,6 +24,12 @@ The assistant asks for:
 6. **Rotator and AirScout** – one switch each; host, port and identifiers appear only once it is set.
 7. **Summary** – nothing is written until you click **Save**. **Save and connect** logs into the chat right afterwards.
 
+![Setup assistant: ON4KST login credentials](setup_wizard_login.png)
+
+![Setup assistant: location, active bands and chat categories](setup_wizard_site.png)
+
+![Setup assistant: summary before saving](setup_wizard_summary.png)
+
 As soon as the required entries are valid – name, login, locator, at least one band, the chat category and, with a second chat enabled, its category – **Finish** leads straight to the summary. Steps 4 to 6 can be skipped. If one of those pages already holds an invalid value, such as a port out of range, it has to be corrected first.
 
 A station that is **set up anew** gets only what was confirmed in the assistant. The bundled template has log synchronisation, frequency takeover, DX cluster server and AirScout enabled; the assistant switches off what was not chosen and names it in the summary under "Will be switched off".
@@ -317,7 +323,7 @@ The **AirScout** tab configures the UDP connection between KST4Contest and AirSc
 
 AirScout `0.9.9.5` or newer is required.
 
-![AirScout settings in KST4Contest](as_plane_feed_3.png){ width=85% }
+![AirScout settings in KST4Contest](client_settings_window_airscout.png)
 
 ### UDP Connection Settings
 
@@ -1022,6 +1028,8 @@ Applied changes are reflected in the current user interface at once. Click **Sav
 
 ## Worked Station Database Settings
 
+![Workedstn database tab showing worked callsigns per band and reset controls](client_settings_window_workeddb.png)
+
 The internal SQLite database stores contest-related state independently of the logging application's database:
 
 - the global Worked status of a callsign,
@@ -1073,6 +1081,8 @@ Switching between the two settings moves no data. Worked data already collected 
 
 The **Profiles** tab in the settings window lists all profiles with their name, the kind of worked data they use and when they were last used.
 
+![Profiles tab for creating, duplicating and switching operator profiles](client_settings_window_profiles.png)
+
 - **New profile...** creates a profile. It starts **without callsign and password**; both are entered afterwards on the **Station** tab.
 - **Duplicate...** copies the complete configuration of the selected profile - antenna, locator, layout, beacon, integrations - **except callsign and password**. Worked stations are never copied.
 - **Rename...** changes the displayed name only. Folders and files are untouched.
@@ -1084,6 +1094,8 @@ The **Profiles** tab in the settings window lists all profiles with their name, 
 
 - As long as only **one** profile exists, KST4Contest asks **nothing** at startup and starts exactly as before. No profile registry is created either; only creating the second profile writes `~/.praktiKST/profiles.xml`.
 - From **two** profiles on, a small selection appears at startup. The last used profile is preselected, and **Enter** or a double click start immediately.
+
+![Operator profile picker shown at startup](operator_profile_picker.png)
 - The `--profile=<name>` argument skips the selection and starts the named profile directly. Both the profile ID and the displayed name are accepted, case insensitively. An unknown name produces a note and then the normal selection - startup is never refused.
 
 ### Switching profiles while running
@@ -1103,6 +1115,8 @@ As before, the ON4KST password is stored in clear text in the `preferences.xml` 
 Each operator profile sets its own startup colour scheme: on the **GUI** tab under **Design**, choose **Light mode** or **Dark mode**. The choice takes effect when it is applied and is stored in the profile's `preferences.xml` with **Save Settings**.
 
 For a quick change during operation, use **Windows → Use dark mode design** and **Windows → Use default mode design**. This switch only lasts until the next start or profile switch; after that the setting on the **GUI** tab applies again.
+
+![Colours tab for adjusting the palette of the active design](client_settings_window_colours.png)
 
 ---
 

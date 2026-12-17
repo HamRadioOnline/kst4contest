@@ -5,9 +5,10 @@ pagination:
   alias: manual
 permalink: "/manual/{{ manual.lang }}/{{ manual.slug }}/"
 layout: base.njk
-lang: "{{ manual.lang }}"
-title: "{{ manual.title }} | KST4Contest Manual"
-description: "{{ manual.summary }}"
+eleventyComputed:
+  lang: "{{ manual.lang }}"
+  title: "{{ manual.title }} | KST4Contest Manual"
+  description: "{{ manual.summary }}"
 ---
 
 <section class="section">

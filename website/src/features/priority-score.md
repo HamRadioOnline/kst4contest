@@ -296,6 +296,8 @@ The compact bar shows the two highest-ranked candidates.
 
 The **more** button opens a separate list containing up to 15 candidates. Double-click a candidate to select it.
 
+![Separate priority candidates window opened via the more button](/manual/assets/top_priority_candidates_window.png)
+
 Only finite scores above `0` are included in the priority list. Stations with a score of `0` remain visible in the normal user list, where Worked, band and NOT-QRV information can still be examined.
 
 The priority list is calculated from the active station model and is independent of the current table filters. A candidate may therefore appear in the priority list while its row is hidden by **New bands**, QRB, QTF or another user-list filter.

@@ -56,6 +56,8 @@ pse call me at 144.388
 
 The exact entries `MYQRG` and `SECONDQRG` are highlighted as QRG buttons. They insert the current QRG of the first or second chat category respectively.
 
+![Highlighted QRG shortcut buttons in the main window](qrg_buttons.png)
+
 The shortcut
 
 ```text
@@ -284,6 +286,8 @@ A visible unresolved placeholder is clearer than a formally complete message whi
 ## Variables in the Beacon
 
 A public beacon has no selected remote station. It can therefore use only global variables:
+
+![Beacon settings with message templates for both chat categories](client_settings_window_beacon.png)
 
 - `MYQRG`
 - `MYQRGSHORT`
