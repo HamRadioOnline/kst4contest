@@ -31,6 +31,8 @@ The callsign may also appear in a directed message between two other chat partic
 
 PM Catching has existed since version 1.1. For directed messages between other stations, a slightly flippant description is **“gossip detection”**. It is a nickname, not the formal name of the function.
 
+![Main window with the private-message panel in the top-left corner](/manual/assets/main_window_overview.png)
+
 ## How is a mention recognised?
 
 The check searches the message text for the complete configured login callsign without distinguishing upper- and lower-case letters. A login of `DM5M` therefore matches both:
@@ -58,6 +60,8 @@ The same principle applies to [QSO Monitoring](/features/qso-monitoring/): a mon
 Selecting an incoming PM-table row prepares a `/cq` reply to its sender. If the selected row contains an outgoing message from the local station, KST4Contest instead restores the original receiver as the reply target.
 
 The selection prepares the target and input context. It does not send a message automatically.
+
+![Message text tooltip and clickable link inside the message table](/manual/assets/message_tooltip_and_link.png)
 
 ## Six green age levels
 

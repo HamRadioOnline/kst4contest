@@ -329,6 +329,10 @@ KST4Contest stores its settings and other local working files in the user’s ho
 
 Note the spelling `.praktiKST` with an uppercase `KST`. Linux and macOS distinguish between uppercase and lowercase letters. `.praktikst` would simply be a different directory.
 
+![First-start setup assistant: location, active bands and chat categories](setup_wizard_site.png)
+
+![First-start setup assistant: summary and Save and connect](setup_wizard_summary.png)
+
 An application update does not remove this directory. Even so, creating a backup before a major version change or extensive configuration work is sensible.
 
 ---

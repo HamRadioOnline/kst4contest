@@ -107,8 +107,9 @@ function rewriteManualLinks(content, lang) {
 
         // Manual images are stored next to the Markdown sources in github_docs.
         // The website publishes them from one shared, language-neutral directory.
+        // Pandoc-only attribute blocks such as "{ width=85% }" are stripped for HTML output.
         .replace(
-            /!\[([^\]]*)\]\((?!https?:\/\/|\/)([^)\s]+\.(?:png|jpe?g|gif|svg|webp))\)/gi,
+            /!\[([^\]]*)\]\((?!https?:\/\/|\/)([^)\s]+\.(?:png|jpe?g|gif|svg|webp))\)(?:\s*\{[^}]+\})?/gi,
             (match, altText, imagePath) => {
                 const fileName = path.posix.basename(
                     imagePath.replace(/\\/g, "/")
@@ -139,6 +140,131 @@ function rewriteManualLinks(content, lang) {
                 return `](/manual/${linkLang}/${slug.toLowerCase()}/${fragment})`;
             }
         );
+}
+
+function extractInlinePlainText(inlineToken) {
+    if (!inlineToken) {
+        return "";
+    }
+
+    if (Array.isArray(inlineToken.children) && inlineToken.children.length > 0) {
+        return inlineToken.children
+            .map((child) => {
+                if (child.type === "text" || child.type === "code_inline") {
+                    return child.content;
+                }
+                if (child.type === "softbreak" || child.type === "hardbreak") {
+                    return " ";
+                }
+                return "";
+            })
+            .join("")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    return (inlineToken.content || "").replace(/\s+/g, " ").trim();
+}
+
+function configureResponsiveTables(mdLib) {
+    mdLib.core.ruler.push("table_data_labels", (state) => {
+        const tableStack = [];
+
+        for (let i = 0; i < state.tokens.length; i++) {
+            const token = state.tokens[i];
+
+            if (token.type === "table_open") {
+                tableStack.push({ headers: [], inHead: false, colIndex: 0 });
+            } else if (token.type === "table_close") {
+                tableStack.pop();
+            } else if (tableStack.length > 0) {
+                const current = tableStack[tableStack.length - 1];
+
+                if (token.type === "thead_open") {
+                    current.inHead = true;
+                } else if (token.type === "thead_close") {
+                    current.inHead = false;
+                } else if (token.type === "th_open" && current.inHead) {
+                    const nextToken = state.tokens[i + 1];
+                    current.headers.push(
+                        nextToken && nextToken.type === "inline"
+                            ? extractInlinePlainText(nextToken)
+                            : ""
+                    );
+                } else if (token.type === "tr_open" && !current.inHead) {
+                    current.colIndex = 0;
+                } else if (token.type === "td_open" && !current.inHead) {
+                    const label = current.headers[current.colIndex];
+                    if (label) {
+                        token.attrSet("data-label", label);
+                    }
+                    current.colIndex += 1;
+                }
+            }
+        }
+    });
+
+    const defaultTableOpen = mdLib.renderer.rules.table_open ||
+        ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
+    const defaultTableClose = mdLib.renderer.rules.table_close ||
+        ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
+
+    mdLib.renderer.rules.table_open = (tokens, idx, options, env, self) => {
+        return `<div class="table-scroll">${defaultTableOpen(tokens, idx, options, env, self)}`;
+    };
+
+    mdLib.renderer.rules.table_close = (tokens, idx, options, env, self) => {
+        return `${defaultTableClose(tokens, idx, options, env, self)}</div>`;
+    };
+}
+
+function configureResponsiveFigures(mdLib) {
+    const escapeHtml = mdLib.utils.escapeHtml;
+
+    mdLib.core.ruler.push("standalone_image_figures", (state) => {
+        const tokens = state.tokens;
+
+        for (let i = 0; i < tokens.length - 2; i++) {
+            if (
+                tokens[i].type === "paragraph_open" &&
+                tokens[i + 1].type === "inline" &&
+                tokens[i + 2].type === "paragraph_close"
+            ) {
+                const children = (tokens[i + 1].children || []).filter(
+                    (child) =>
+                        child.type !== "softbreak" &&
+                        child.type !== "hardbreak" &&
+                        !(child.type === "text" && child.content.trim() === "")
+                );
+
+                if (
+                    children.length > 0 &&
+                    children.every((child) => child.type === "image")
+                ) {
+                    const figureTokens = children.map((imgToken) => {
+                        const src = imgToken.attrGet("src") || "";
+                        const alt = extractInlinePlainText(imgToken);
+                        const safeSrc = escapeHtml(src);
+                        const safeAlt = escapeHtml(alt);
+                        const caption = safeAlt
+                            ? `<figcaption class="manual-figure-caption">${safeAlt}</figcaption>`
+                            : "";
+                        const htmlToken = new state.Token("html_block", "", 0);
+                        htmlToken.content =
+                            `<figure class="manual-figure">` +
+                            `<a class="manual-figure-link" href="${safeSrc}" target="_blank" rel="noopener" aria-label="${safeAlt ? `Open full-size image: ${safeAlt}` : "Open full-size image"}">` +
+                            `<img src="${safeSrc}" alt="${safeAlt}" loading="lazy" decoding="async">` +
+                            `</a>` +
+                            `${caption}</figure>\n`;
+                        return htmlToken;
+                    });
+
+                    tokens.splice(i, 3, ...figureTokens);
+                    i += figureTokens.length - 1;
+                }
+            }
+        }
+    });
 }
 
 module.exports = function (eleventyConfig) {
@@ -196,6 +322,13 @@ module.exports = function (eleventyConfig) {
     }).use(markdownItAnchor, {
         slugify: githubCompatibleSlug,
         permalink: markdownItAnchor.permalink.headerLink()
+    });
+    configureResponsiveTables(md);
+    configureResponsiveFigures(md);
+
+    eleventyConfig.amendLibrary("md", (mdLib) => {
+        configureResponsiveTables(mdLib);
+        configureResponsiveFigures(mdLib);
     });
 
     eleventyConfig.addFilter("markdown", function (value) {
@@ -260,3 +393,5 @@ module.exports = function (eleventyConfig) {
 };
 
 module.exports.selectLatestNews = selectLatestNews;
+module.exports.configureResponsiveTables = configureResponsiveTables;
+module.exports.configureResponsiveFigures = configureResponsiveFigures;

@@ -87,6 +87,8 @@ Andernfalls kann es zu fehlerhaften AP-Daten kommen.
 
 Nach der Einrichtung erscheint in der Benutzerliste eine **AP-Spalte**. Sie zeigt für jede Station die Ankunftszeit und das von AirScout berechnete Reflexionspotenzial der ersten beiden geeigneten Flugzeuge.
 
+![AP-Spalte mit Ankunftszeiten und Reflexionspotenzial in der Benutzerliste](as_plane_feed_4.png)
+
 Beispiel-Darstellung:
 
 | Station | AP-Info |
@@ -103,6 +105,8 @@ Die AP-Informationen sind auch im **Privatnachrichten-Fenster** verfügbar.
 Mindestens ein von AirScout als erreichbar gemeldetes Flugzeug erhöht den Priority Score der Station. Eine unmittelbar bevorstehende Gelegenheit in null, einer oder zwei Minuten wird zusätzlich zeitabhängig gewichtet. AirScout ist dabei nur ein Faktor neben Worked-Status, verfügbaren Bändern, QRB, Antennenrichtung, Chat-Aktivität und Skeds.
 
 Die AP- und Sked-Timeline verwendet den Priority Score zur Auswahl interessanter Stationen und ordnet die nächste geeignete Aircraft-Scatter-Gelegenheit zeitlich ein. Das Reflexionspotenzial bestimmt zusätzlich die Darstellung des AP-Symbols. Die Timeline bleibt eine Vorschau; sie garantiert kein QSO.
+
+![AP-Kandidaten und Skeds in der Timeline mit Detail-Tooltip](sked_timeline.png)
 
 ---
 
@@ -122,3 +126,5 @@ Da die Werte eine ausgewählte Gegenstation benötigen, stehen `FIRSTAP` und `SE
 ## „Show Path in AirScout"-Button
 
 In der Benutzerliste gibt es einen Button mit einem Pfeil, der die Richtung (QTF) zur ausgewählten Station anzeigt. Ein Klick maximiert das externe AirScout-Fenster und lässt dort den Pfad zur ausgewählten Gegenstation mit den berechneten Aircraft-Scatter-Gelegenheiten anzeigen. Die Schaltfläche startet keine eigene Gelände- oder Ausbreitungsberechnung in KST4Contest.
+
+![KST4Contest zusammen mit dem geöffneten AirScout-Pfadfenster für die ausgewählte Station](airscout_live_overview.png)

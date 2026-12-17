@@ -36,6 +36,10 @@ Der in den Station Settings konfigurierte Antennen-Öffnungswinkel ist der volls
 
 Da ON4KST keine Antennendaten der fremden Station überträgt, verwendet KST4Contest den Öffnungswinkel der eigenen Antenne zugleich als Näherung für Station A. Das ist keine Messung der tatsächlichen Antennenrichtung, sondern eine bewusst einfache geometrische Annahme.
 
+![Geometrie der angenommenen Antennenkorridore bei gerichteten Nachrichten](directional_opportunity_geometry.png)
+
+![Grün und fett markierte Richtungsgelegenheit in der Benutzerliste](direction_opportunity_highlight.png)
+
 Ein DX-Cluster-Spot wird nur erzeugt, wenn alle folgenden Bedingungen erfüllt sind:
 
 1. Eine gerichtete Nachricht wurde zwischen zwei anderen Stationen erkannt.
@@ -63,6 +67,8 @@ Diese manuelle Auslösung benötigt keine zuvor erkannte gerichtete Nachricht. A
 - eine für die ausgewählte Kartenstation verwendbare QRG.
 
 Damit kann der Operator eine bereits ausgewählte Station gezielt in die Bandmap übernehmen, auch wenn die Bedingungen für einen automatischen Richtungs-Spot nicht vorliegen. Die Bedienung der Karte ist unter [Stationskarte](de-Benutzeroberflaeche#stationskarte) beschrieben.
+
+![Stationskarte mit Detailbereich zur manuellen Spot-Auslösung](station_map_path_analysis.png)
 
 Automatische und manuelle Spots werden ausschließlich an die mit KST4Contest verbundenen Clients gesendet. Es erfolgt keine Weiterleitung an einen öffentlichen Internet-Cluster.
 
@@ -203,6 +209,8 @@ Ein kompakter Kommentar mit AirScout-Information sieht beispielsweise so aus:
 ```text
 JO51HK AP 1m/100%;4m/75%
 ```
+
+![Separates Monitorfenster für lokale DX-Cluster-Meldungen und fremde QSOs](cluster_qso_monitor.png)
 
 ---
 

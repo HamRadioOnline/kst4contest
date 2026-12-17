@@ -48,6 +48,8 @@ Antennenöffnungswinkel und maximale Entfernung sind stationsabhängig. Bei DM5M
 
 Speichere dauerhafte Änderungen mit **Save Settings**. Nach dem Verbindungsaufbau sollte der `LINK`-Indikator grün sein. Erst dann sind Anmeldung und Benutzerlistensynchronisation vollständig abgeschlossen.
 
+![Statusleiste mit grünem LINK-Indikator nach vollständiger Synchronisation](connection_status_indicator.png)
+
 ### Automatische Antworten
 
 Die automatische QRG-Antwort gehört zum aktiven Contest-Workflow. Sie beantwortet wiederkehrende QRG-Anfragen und nimmt dem Chatter damit einen Teil der Routinearbeit ab.
@@ -107,11 +109,15 @@ Shortcuts und Snippets sollten die regelmäßig benötigten Nachrichten abdecken
 
 Einzelheiten stehen unter [Makros und Variablen](de-Makros-und-Variablen).
 
+![Hervorgehobene QRG-Shortcut-Schaltflächen im Hauptfenster](qrg_buttons.png)
+
 ---
 
 ## Kandidaten auswählen
 
 Die Benutzerliste kann mit QTF-, QRB-, Worked-, Band-, Aktivitäts-, New-Bands-, Tropo- und AirScout-Filtern auf den aktuellen Betriebszustand begrenzt werden.
+
+![Filterleiste für Richtung, Entfernung, Worked-Status und neue Bänder](filter_bar_wrapped.png)
 
 Die Prioritätsliste und die AP-Timeline ergänzen diese Auswahl:
 
@@ -176,6 +182,10 @@ Nach dem Versuch kann unmittelbar weiter CQ gerufen oder mit dem nächsten Sked 
 
 Ein Sked sollte mit dem tatsächlich vorgesehenen Band und einer realistischen Uhrzeit eingetragen werden. KST4Contest übernimmt ihn in die eigene Sked-Verwaltung und berücksichtigt ihn bei Erinnerungen, Timeline und Prioritätsberechnung.
 
+![Sked-Steuerung im Further-Info-Bereich](sked_controls.png)
+
+![AP- und Sked-Timeline im Hauptfenster](sked_timeline.png)
+
 Die Skeds werden nur für die laufende Programmsitzung verwaltet. Sie sind kein dauerhafter Ersatz für Contestlog oder Notizen.
 
 Ist die Win-Test-Anbindung aktiviert, versucht KST4Contest den Sked zusätzlich an Win-Test zu übergeben. Fehlt eine verwendbare QRG oder passt das Band nicht, bleibt der interne Sked trotzdem erhalten. Lediglich die zusätzliche Übergabe kann dann entfallen.
@@ -200,11 +210,15 @@ Welche Details übernommen werden können, hängt von der Logquelle ab. Einige S
 
 Unmittelbar nach jedem Logeintrag sollte geprüft werden, ob für dieselbe Station ein weiteres gemeinsames, lokal aktiviertes und noch nicht gearbeitetes Band vorhanden ist. KST4Contest weist darauf mit `BAND+` und den Bandinformationen der Station hin, soweit die vorhandenen Daten eine solche Bewertung erlauben.
 
+![Bandbezogener Worked-Status und noch offene Bänder in der Benutzerliste](worked_band_status.png)
+
 Diese Prüfung ist in allen Multiband-Betriebsarten sinnvoll. Die Gegenstation kann direkt mit einer konkreten Band- und Frequenzangabe weiterkoordiniert werden, bevor sie ihre Antenne wieder wegdreht oder einen anderen Sked beginnt.
 
 Im Klartext: Das nächste mögliche QSO sollte geprüft werden, solange die Gegenstation noch erreichbar und der gemeinsame Kontext noch vorhanden ist.
 
 Ist die Station auf einem angezeigten Band tatsächlich nicht QRV, sollte das Band als NOT QRV markiert werden. Dadurch verschwindet die unbrauchbare Möglichkeit aus Filtern und Bewertung, statt bei jeder Aktualisierung erneut aufzutauchen.
+
+![Bandbezogene NOT-QRV-Markierungen im Further-Info-Bereich](not_qrv_controls.png)
 
 ---
 
@@ -258,6 +272,8 @@ Eine weitere, besonders konsequente Betriebsweise nutzt die Stationskarte als ge
 6. Die Log-Synchronisation aktualisiert den Worked-Status; der Filter entfernt die Station anschließend aus Benutzerliste und Karte.
 
 Die Karte wird so zu einer räumlichen Liste der noch abzuarbeitenden Stationen. Dieser Ablauf ist optional. Er setzt eine zuverlässig eingerichtete Log-Synchronisation und DX-Cluster-Verbindung voraus und ist vor allem für Operatoren interessant, die den Contest bewusst auf diese geografische Weise strukturieren möchten.
+
+![Stationskarte mit ausgewähltem Funkweg, Antennensektor und QRB-Filterbereich](station_map_spatial_filters.png)
 
 [G1YBB zeigt diesen Workflow im Video.](https://www.youtube.com/watch?v=lMQZMiSHlUI)
 

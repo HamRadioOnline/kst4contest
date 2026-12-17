@@ -69,6 +69,8 @@ For example, assume that the global fallback is 144 MHz. A station first sends `
 
 Another station without suitable recent context would use the global fallback for the same `.100` message.
 
+![Fallback band for relative QRG detection in Notification settings](/manual/assets/client_settings_window_notification.png)
+
 ## Why are bare three-digit numbers ignored?
 
 Values such as:
@@ -94,6 +96,8 @@ The most recently detected frequency appears in the **QRG** column. The same inf
 - automatic or manually triggered [DX Cluster spots](/features/dx-cluster/).
 
 If a QRG appears in the same message which creates a directional opportunity, it is processed before the optional spot check. The new frequency can therefore already be used for that spot.
+
+![QRG shortcut buttons and frequency context in the main window](/manual/assets/qrg_buttons.png)
 
 ## Text evidence is not current operating proof
 

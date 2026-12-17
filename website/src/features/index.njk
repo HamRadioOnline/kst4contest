@@ -86,13 +86,12 @@ description: Technical overview of the KST4Contest functions for ON4KST chat pro
   <div class="grid">
     {% for feature in collections.sortedFeatures %}
       <article class="card feature-card">
-        <div class="feature-icon">{{ feature.data.icon }}</div>
         <p class="eyebrow">{{ feature.data.category }}</p>
         <h3>
           <a href="{{ feature.url }}">{{ feature.data.title }}</a>
         </h3>
         <p>{{ feature.data.summary }}</p>
-        <a href="{{ feature.url }}">Read how it works →</a>
+        <a class="card-link" href="{{ feature.url }}">Read how it works →</a>
       </article>
     {% endfor %}
   </div>

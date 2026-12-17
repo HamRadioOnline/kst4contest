@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>{{ title or "KST4Contest" }}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#08110b">
+  <meta name="theme-color" content="#0a0e0c">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <meta name="description" content="{{ description or 'KST4Contest connects ON4KST chat, candidate selection, sked planning and station software for VHF, UHF and SHF contest operation.' }}">
   <link rel="canonical" href="https://kst4contest.hamradioonline.de{{ page.url }}">
@@ -32,20 +32,22 @@
   <div class="site-bg" aria-hidden="true"></div>
 
   <header class="site-header">
-    <a class="brand" href="/" aria-label="KST4Contest home">
-      <span class="brand-mark" aria-hidden="true">◎</span>
-      <span>
-        <strong>KST4Contest</strong>
-        <small>ON4KST Contest Client</small>
-      </span>
-    </a>
+    <div class="site-header-inner">
+      <a class="brand" href="/" aria-label="KST4Contest home">
+        <img class="brand-logo" src="/assets/favicon.svg" alt="" width="34" height="34">
+        <span>
+          <strong>KST4Contest</strong>
+          <small>ON4KST Contest Client</small>
+        </span>
+      </a>
 
-    <nav class="site-nav" aria-label="Main navigation">
-      {% for item in navigation %}
-        <a href="{{ item.url }}">{{ item.title }}</a>
-      {% endfor %}
-      <a class="nav-cta" href="/download/">Download</a>
-    </nav>
+      <nav class="site-nav" aria-label="Main navigation">
+        {% for item in navigation %}
+          <a href="{{ item.url }}"{% if page.url == item.url or (item.url != '/' and page.url.startsWith(item.url)) %} aria-current="page"{% endif %}>{{ item.title }}</a>
+        {% endfor %}
+        <a class="nav-cta" href="/download/"{% if page.url.startsWith('/download/') %} aria-current="page"{% endif %}>Download</a>
+      </nav>
+    </div>
   </header>
 
   <main>{{ content | safe }}</main>
@@ -69,7 +71,7 @@
         <p><a href="https://github.com/HamRadioOnline/kst4contest">GitHub Repository</a></p>
         <p><a href="https://github.com/HamRadioOnline/kst4contest/issues">Issues</a></p>
         <p><a href="/contact/">Contact</a></p>
-        <p><a href="/support/">❤️ Support KST4Contest</a></p>
+        <p><a href="/support/">Support KST4Contest</a></p>
       </div>
       <div>
         <strong>Legal</strong>

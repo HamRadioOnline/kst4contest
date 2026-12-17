@@ -983,6 +983,8 @@ KST4Contest deliberately does not request an online terrain profile for every vi
 
 The lower analysis panel can be hidden with **Hide path analysis** and restored with **Show path analysis**. Its visibility is stored in the preferences and restored at the next start.
 
+![Station map with hidden path analysis](station_map_compact.png)
+
 The divider between the map and the analysis panel can be moved to allocate more space to either section. Hiding the analysis panel does not discard the selected station or close the map.
 
 Operation of the map window is described under [Station Map](en-User-Interface#station-map).

@@ -87,6 +87,8 @@ Otherwise, it may result in incorrect AP data.
 
 After setup, an **AP column** appears in the user list. For each station, it shows the arrival time and the AirScout reflection potential of the first two suitable aircraft.
 
+![AP column showing arrival times and reflection potential in the user list](as_plane_feed_4.png)
+
 Example display:
 
 | Station | AP Info |
@@ -103,6 +105,8 @@ AP information is also available in the **private messages window**.
 At least one aircraft reported as reachable by AirScout raises the station's Priority Score. An opportunity expected in zero, one or two minutes receives additional time-dependent weighting. AirScout is only one factor alongside Worked status, available bands, QRB, antenna direction, chat activity and skeds.
 
 The AP and sked timeline uses the Priority Score to select interesting stations and places the next suitable aircraft-scatter opportunity on the time axis. The reflection potential also controls how the AP marker is displayed. The timeline remains a preview and does not guarantee a QSO.
+
+![AP candidates and skeds in the timeline with station tooltip](sked_timeline.png)
 
 ---
 
@@ -122,3 +126,5 @@ Because these values require a selected remote station, `FIRSTAP` and `SECONDAP`
 ## "Show Path in AirScout" Button
 
 In the user list there is a button with an arrow showing the direction (QTF) to the selected station. Clicking it maximises the external AirScout window and displays the path to the selected remote station together with the calculated aircraft-scatter opportunities. The button does not start a separate terrain or propagation calculation in KST4Contest.
+
+![KST4Contest alongside the opened AirScout path window for the selected station](airscout_live_overview.png)

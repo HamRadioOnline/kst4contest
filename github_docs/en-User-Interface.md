@@ -26,6 +26,8 @@ The [`LINK` indicator](#status-bar-and-indicators) in the main window shows whet
 
 The main window consists of several areas:
 
+![KST4Contest main window with chat panels, user list, filter bar, AP timeline and Further Info panel](main_window_overview.png)
+
 ### Status Bar and Indicators
 
 The status bar is located at the top of the main window next to the menu.
@@ -336,6 +338,8 @@ Clicking either candidate selects the corresponding active chat member. The comp
 
 The **more** button opens a separate window containing up to 15 candidates. The list is sorted by descending score. Double-clicking an entry selects the candidate and closes the window.
 
+![Separate priority candidates window opened via the more button](top_priority_candidates_window.png)
+
 ![Priority Score, compact candidate list and Further Info controls](priority_score_overview.png)
 
 > **Note:** This screenshot still shows the previous Further Info geometry. It will be replaced after the new scrollable, height-constrained station panel has completed its visual check.
@@ -355,6 +359,8 @@ Calculation and limitations: [Priority Score and Priority List](en-Features#prio
 The AP timeline shows opportunities in the upcoming window relative to now. Its subtle minute axis runs from `0 min` on the left to `+30 min` on the right. Ticks normally use five-minute intervals; a narrow view increases the interval so the labels remain readable.
 
 The four candidate lanes directly reflect the existing priority selection: **In beam 1**, **In beam 2**, **Priority 1** and **Priority 2**. **Skeds** have a separate lane. The existing colour coding, antenna emphasis and click-to-select behaviour remain in effect.
+
+![AP timeline showing candidate lanes, sked markers and station tooltip](sked_timeline.png)
 
 ---
 

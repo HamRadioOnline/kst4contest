@@ -4,8 +4,28 @@ title: Download KST4Contest
 description: Download the latest stable KST4Contest packages for Windows, Linux and macOS, or switch to a nightly build for testing. The required Java runtime is included.
 ---
 
+{% macro platformIcon(os, format) %}
+  <span class="platform-icon" aria-hidden="true">
+    {% if os.startsWith("Windows") %}
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.55 10.35 4.5v7.05H3V5.55Zm8.4-1.2L21 3v8.55h-9.6V4.35ZM3 12.6h7.35v7.05L3 18.6v-6Zm8.4 0H21V21l-9.6-1.35V12.6Z"/></svg>
+    {% elif os.startsWith("macOS") %}
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.36 12.76c-.02-2.02 1.65-3 1.72-3.04-.94-1.38-2.4-1.56-2.92-1.58-1.23-.13-2.42.73-3.05.73-.64 0-1.61-.71-2.66-.69-1.36.02-2.62.8-3.32 2.02-1.43 2.48-.37 6.14 1.01 8.15.68.98 1.49 2.08 2.55 2.04 1.03-.04 1.42-.66 2.67-.66 1.24 0 1.6.66 2.68.64 1.11-.02 1.81-1 2.48-1.99.79-1.15 1.11-2.26 1.13-2.32-.03-.01-2.27-.87-2.29-3.3ZM14.37 6.82c.56-.69.94-1.63.84-2.58-.81.03-1.8.54-2.38 1.22-.52.6-.98 1.56-.86 2.49.91.07 1.83-.46 2.4-1.13Z"/></svg>
+    {% elif os.startsWith("Debian") %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12.6 13.4c-.9.5-2.1.2-2.5-.7-.5-1.1.1-2.5 1.3-2.9 1.6-.6 3.4.3 3.9 2 .7 2.2-.6 4.6-2.9 5.2-2.9.8-6-1-6.7-4-.9-3.7 1.4-7.5 5.1-8.3 4.3-.9 8.6 1.8 9.4 6.1.6 3.3-.8 6.6-3.4 8.5"/></svg>
+    {% elif os.startsWith("Fedora") %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.2 9.4a2.2 2.2 0 1 0-2.2 2.2v3.6a2.3 2.3 0 1 1-2.3-2.3h4.5"/></svg>
+    {% elif os.startsWith("Arch") %}
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c-.8 2-1.4 3.4-2.4 5.2.6.6 1.4 1.3 2.6 2.1-1.3-.5-2.2-1.1-2.9-1.7-1.3 2.6-3.3 6.2-6.8 12.6 2.7-1.5 4.8-2.5 6.8-2.9-.1-.4-.2-.9-.2-1.4 0-1.8.9-3.2 2.9-3.2s2.9 1.4 2.9 3.2c0 .5-.1 1-.2 1.4 2 .4 4.1 1.4 6.8 2.9-.5-1-1-1.9-1.5-2.8-.7-.6-1.5-1.3-3-2.1 1.1.3 1.8.6 2.4 1-3.3-6.2-5-9.5-7.4-14.3Z"/></svg>
+    {% elif os.startsWith("Manual") or format == "PDF" %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+    {% else %}
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c-2.5 0-4.2 1.9-4.2 4.6 0 1.4.3 2.4-.5 3.6-1 1.5-2.3 3.1-2.3 5.2 0 1.7.8 3.1 2.1 3.9-.3.4-.5.9-.3 1.3.2.5.9.6 1.8.4.8-.2 1.4-.5 2-.7.4.1.9.2 1.4.2s1-.1 1.4-.2c.6.2 1.2.5 2 .7.9.2 1.6.1 1.8-.4.2-.4 0-.9-.3-1.3 1.3-.8 2.1-2.2 2.1-3.9 0-2.1-1.3-3.7-2.3-5.2-.8-1.2-.5-2.2-.5-3.6 0-2.7-1.7-4.6-4.2-4.6Zm-1.4 4.1a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Zm2.8 0a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Zm-1.4 2.3c1 0 1.8.4 1.8.9s-.8 1-1.8 1-1.8-.5-1.8-1 .8-.9 1.8-.9Zm0 3c1.9 0 3.3 1.8 3.3 4.1 0 1.7-1.2 2.9-3.3 2.9s-3.3-1.2-3.3-2.9c0-2.3 1.4-4.1 3.3-4.1Z"/></svg>
+    {% endif %}
+  </span>
+{% endmacro %}
+
 <section class="hero">
-  <p class="badge">Stable, Beta &amp; Nightly channels</p>
+  <p class="eyebrow">Stable, Beta &amp; Nightly channels</p>
   <h1>Download KST4Contest</h1>
   <p class="lead">
     Choose the package for your operating system. The required Java runtime is already included. Use
@@ -45,14 +65,15 @@ description: Download the latest stable KST4Contest packages for Windows, Linux 
       <div class="grid">
         {% for item in downloads %}
           <article class="card download-card">
-            <div class="feature-icon">{{ item.icon }}</div>
-
-            {% if item.recommended %}
-              <p class="badge">Default choice</p>
-            {% endif %}
+            <div class="download-card-head">
+              {{ platformIcon(item.os, item.format) }}
+              {% if item.recommended %}
+                <p class="badge">Default choice</p>
+              {% endif %}
+            </div>
 
             <h3>{{ item.os }}</h3>
-            <p><strong>{{ item.format }}</strong></p>
+            <p class="download-format">{{ item.format }}</p>
             <p>{{ item.note }}</p>
 
             <a class="button secondary" href="{{ item.url }}">Download →</a>
@@ -64,7 +85,9 @@ description: Download the latest stable KST4Contest packages for Windows, Linux 
     <div class="channel-panel" data-channel="beta">
       {% if beta.available %}
         <div class="notice-banner">
-          <div class="disclaimer-icon" aria-hidden="true">🧪</div>
+          <span class="banner-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31L4.72 18.6A2 2 0 0 0 6.45 21.5h11.1a2 2 0 0 0 1.73-2.9L14 9.31V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
+          </span>
           <div>
             <h3>Pre-release — do a quick check before a contest</h3>
             <p>
@@ -86,10 +109,12 @@ description: Download the latest stable KST4Contest packages for Windows, Linux 
         <div class="grid">
           {% for item in beta.items %}
             <article class="card download-card">
-              <div class="feature-icon">{{ item.icon }}</div>
+              <div class="download-card-head">
+                {{ platformIcon(item.os, item.format) }}
+              </div>
 
               <h3>{{ item.os }}</h3>
-              <p><strong>{{ item.format }}</strong></p>
+              <p class="download-format">{{ item.format }}</p>
               <p>{{ item.note }}</p>
 
               <a class="button secondary" href="{{ item.url }}">Download →</a>
@@ -110,7 +135,9 @@ description: Download the latest stable KST4Contest packages for Windows, Linux 
         </div>
       {% else %}
         <div class="card content-card empty-state">
-          <div class="disclaimer-icon" aria-hidden="true">🧪</div>
+          <span class="banner-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31L4.72 18.6A2 2 0 0 0 6.45 21.5h11.1a2 2 0 0 0 1.73-2.9L14 9.31V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
+          </span>
           <h3>No Beta build right now</h3>
           <p>
             There is currently no Beta release. Beta builds are published occasionally for focused
@@ -128,7 +155,9 @@ description: Download the latest stable KST4Contest packages for Windows, Linux 
 
     <div class="channel-panel" data-channel="nightly">
       <div class="disclaimer-banner">
-        <div class="disclaimer-icon" aria-hidden="true">⚠️</div>
+        <span class="banner-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
         <div>
           <h3>Testing only — not for contest operation</h3>
           <p>
@@ -175,10 +204,12 @@ description: Download the latest stable KST4Contest packages for Windows, Linux 
       <div class="grid">
         {% for item in nightly.items %}
           <article class="card download-card">
-            <div class="feature-icon">{{ item.icon }}</div>
+            <div class="download-card-head">
+              {{ platformIcon(item.os, item.format) }}
+            </div>
 
             <h3>{{ item.os }}</h3>
-            <p><strong>{{ item.format }}</strong></p>
+            <p class="download-format">{{ item.format }}</p>
             <p>{{ item.note }}</p>
             {% if item.size %}<p><small>{{ item.size }}</small></p>{% endif %}
 
