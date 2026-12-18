@@ -40,17 +40,19 @@ umask 077
 
 # Release-Schlüssel (privater Teil geht in das GitHub-Secret, Schritt 2)
 openssl genpkey -algorithm ed25519 -out release-private.pem
+openssl pkey -in release-private.pem -pubout -out release-public.pem
 openssl pkey -in release-private.pem -pubout -outform DER | openssl base64 -A; echo
 
 # Feed-Schlüssel (privater Teil geht auf den Webserver, Schritt 3)
 openssl genpkey -algorithm ed25519 -out feed-private.pem
+openssl pkey -in feed-private.pem -pubout -out feed-public.pem
 openssl pkey -in feed-private.pem -pubout -outform DER | openssl base64 -A; echo
 ```
 
 Die beiden `openssl pkey … | openssl base64 -A`-Zeilen geben je **eine Zeile Base64** aus
 (`MCowBQYDK2VwAyEA…`, 60 Zeichen): der öffentliche Schlüssel im Format X.509
 SubjectPublicKeyInfo, genau das, was `BuildInfo` liest. Diese zwei Zeilen werden in Schritt 4
-eingetragen. Die `.pem`-Dateien sind die privaten Schlüssel.
+eingetragen. `release-private.pem` und `feed-private.pem` sind die privaten Schlüssel; die `*-public.pem` brauchen nur die Prüfungen mit `openssl pkeyutl -verify`.
 
 Danach:
 
@@ -104,16 +106,29 @@ Checkout-Wurzelverzeichnis `/srv/git/kst4contest` **nach dem Website-Bau** und *
 Synchronisation nach `/srv/www/kst4contest/current`:
 
 ```sh
-ED25519_SIGNING_KEY="$(cat /etc/kst4contest-feed/feed-signing.pem)" \
-    packaging/release/sign-ed25519.sh website/_site/kst4ContestVersionInfo.xml
+KEY=/etc/kst4contest-feed/feed-signing.pem
+FEED=website/_site/kst4ContestVersionInfo.xml
+if [ -r "$KEY" ]; then
+    # A failing signing step aborts the deploy (set -e) before the synchronisation.
+    ED25519_SIGNING_KEY="$(cat "$KEY")" packaging/release/sign-ed25519.sh "$FEED"
+else
+    echo "WARNING: $KEY is not readable; the feed stays unsigned" >&2
+    rm -f "$FEED.sig"
+fi
 ```
 
-Das Skript schreibt `website/_site/kst4ContestVersionInfo.xml.sig`. Danach darf nichts mehr die
-XML-Datei verändern, denn die Signatur gilt für ihre genauen Bytes. Schlägt das Signieren fehl,
-muss das Deploy-Skript vor der Synchronisation abbrechen (`set -e`), damit der alte Feed mit
-seiner passenden Signatur stehen bleibt. Fehlt die Schlüsseldatei, entsteht keine `.sig`; neue
-Clients fallen dann auf den Ausweich-Feed am Release zurück. Mehr dazu und eine Prüfung mit
-`curl` und `openssl` steht in `website/ops/analytics/README.md`, Abschnitt „Update feed
+Die Regel ist genau diese:
+
+- **Schlüsseldatei lesbar:** signieren. Schlägt das Signieren fehl, bricht das Deploy-Skript ab
+  (`set -e`), und der alte Feed mit seiner passenden Signatur bleibt online.
+- **Schlüsseldatei fehlt oder ist nicht lesbar:** Warnung ausgeben, eine alte
+  `kst4ContestVersionInfo.xml.sig` im Ausgabeverzeichnis löschen und mit dem Deploy fortfahren.
+  Neue Clients lehnen den unsignierten Website-Feed dann ab und lesen den Ausweich-Feed am
+  GitHub-Release, den CI mit dem Release-Schlüssel signiert. Alte Clients lesen die `.sig` nie.
+
+Das Signierskript schreibt `website/_site/kst4ContestVersionInfo.xml.sig`. Danach darf nichts mehr
+die XML-Datei verändern, denn die Signatur gilt für ihre genauen Bytes. Mehr dazu und eine Prüfung
+mit `curl` und `openssl` steht in `website/ops/analytics/README.md`, Abschnitt „Update feed
 signature“.
 
 ## 4. Die öffentlichen Schlüssel als Standardwerte in `core/build.gradle.kts`

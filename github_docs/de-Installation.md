@@ -97,7 +97,7 @@ KST4Contest wird unter Windows in zwei Formen bereitgestellt: als MSI-Installer 
 
 Der Installer richtet KST4Contest nur für das aktuelle Windows-Benutzerkonto ein. Administratorrechte sind nicht erforderlich, und die Benutzerkontensteuerung fragt nicht nach. Eine neuere Version wird einfach über die vorhandene installiert: Der Installer ersetzt die bisherige Installation, eine vorherige Deinstallation ist nicht nötig. Entfernt wird KST4Contest wie jedes andere Programm über die Windows-Einstellungen unter **Apps → Installierte Apps**.
 
-Der Installer ist nicht mit einem Code-Signing-Zertifikat signiert. Zeigt Windows beim Start eine Warnung, gelten die Hinweise unter [Windows meldet eine unbekannte Anwendung](#windows-meldet-eine-unbekannte-anwendung).
+Die offiziellen Installer aus der CI sind Authenticode-signiert; die Signatur lässt sich in den Dateieigenschaften unter **Digitale Signaturen** prüfen. Selbst gebaute oder von Dritten stammende Pakete sind es nicht. Zeigt Windows beim Start eine Warnung, gelten die Hinweise unter [Windows meldet eine unbekannte Anwendung](#windows-meldet-eine-unbekannte-anwendung).
 
 ### ZIP-Paket
 
@@ -462,7 +462,7 @@ Die Konfiguration unter `~/.praktiKST` bleibt davon unberührt.
 
 ### Windows meldet eine unbekannte Anwendung
 
-KST4Contest ist derzeit nicht mit einem kommerziellen Windows-Code-Signing-Zertifikat signiert. Windows oder ein zusätzlich installiertes Sicherheitsprodukt kann deshalb vor einer unbekannten oder selten heruntergeladenen Anwendung warnen.
+Die offiziellen Windows-Pakete aus der CI sind Authenticode-signiert, sofern die Signierung dort eingerichtet ist; die Signatur lässt sich in den Dateieigenschaften prüfen. Trotzdem können Windows oder ein zusätzlich installiertes Sicherheitsprodukt vor einer unbekannten oder selten heruntergeladenen Anwendung warnen, etwa bei einem neuen Release.
 
 Prüfe in diesem Fall zuerst:
 

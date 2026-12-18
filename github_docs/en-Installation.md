@@ -97,7 +97,7 @@ KST4Contest is distributed for Windows in two forms: as an MSI installer and as 
 
 The installer sets up KST4Contest for the current Windows user account only. Administrator rights are not required, and User Account Control does not ask for confirmation. A newer version is simply installed over the existing one: the installer replaces the previous installation, so there is no need to uninstall first. KST4Contest is removed like any other application through the Windows settings under **Apps → Installed apps**.
 
-The installer is not signed with a code-signing certificate. If Windows shows a warning when it starts, the notes under [Windows reports an unknown application](#windows-reports-an-unknown-application) apply.
+The official installers built by CI are Authenticode-signed; you can check the signature in the file properties under **Digital Signatures**. Self-built packages or ones from third parties are not. If Windows shows a warning when it starts, the notes under [Windows reports an unknown application](#windows-reports-an-unknown-application) apply.
 
 ### ZIP package
 
@@ -462,7 +462,7 @@ The configuration under `~/.praktiKST` is not affected.
 
 ### Windows reports an unknown application
 
-KST4Contest is not currently signed with a commercial Windows code-signing certificate. Windows or an additional security product may therefore warn about an unknown or rarely downloaded application.
+The official Windows packages built by CI are Authenticode-signed where signing is set up there; you can check the signature in the file properties. Even so, Windows or an additional security product may warn about an unknown or rarely downloaded application, for example for a new release.
 
 Check the following first:
 

@@ -927,19 +927,30 @@ from the checkout root `/srv/git/kst4contest` after the Eleventy build and befor
 `website/_site` to `/srv/www/kst4contest/current`:
 
 ```sh
-ED25519_SIGNING_KEY="$(cat /etc/kst4contest-feed/feed-signing.pem)" \
-    packaging/release/sign-ed25519.sh website/_site/kst4ContestVersionInfo.xml
+KEY=/etc/kst4contest-feed/feed-signing.pem
+FEED=website/_site/kst4ContestVersionInfo.xml
+if [ -r "$KEY" ]; then
+    # A failing signing step aborts the deploy (set -e) before the synchronisation.
+    ED25519_SIGNING_KEY="$(cat "$KEY")" packaging/release/sign-ed25519.sh "$FEED"
+else
+    echo "WARNING: $KEY is not readable; the feed stays unsigned" >&2
+    rm -f "$FEED.sig"
+fi
 ```
 
-The script reads the key only from the environment, verifies its own signature with the derived
-public key and writes `website/_site/kst4ContestVersionInfo.xml.sig` (one line of Base64, no trailing
-newline). The signature covers the exact bytes of the feed, so nothing may rewrite the XML after
-this step. A failing signing step must stop the deploy before the synchronisation; otherwise the
-previous feed with its matching signature stays online.
+The rule is exactly this:
 
-Without the key file the deploy script writes no `.sig`. New clients then reject the website feed
-and fall back to the feed attached to the GitHub release, which CI signs with the release key. Old
-clients never read the `.sig`.
+- **Key file readable:** sign. If signing fails, the deploy aborts (`set -e`) and the previous
+  feed with its matching signature stays online.
+- **Key file missing or unreadable:** print a warning, delete any stale
+  `kst4ContestVersionInfo.xml.sig` in the output and continue the deploy. New clients then reject
+  the unsigned website feed and use the feed attached to the GitHub release, which CI signs with
+  the release key. Old clients never read the `.sig`.
+
+The signing script reads the key only from the environment, verifies its own signature with the
+derived public key and writes `website/_site/kst4ContestVersionInfo.xml.sig` (one line of Base64,
+no trailing newline). The signature covers the exact bytes of the feed, so nothing may rewrite the
+XML after this step.
 
 The `.sig` is a separate path. The reduced update-information log still matches only the exact
 path `/kst4ContestVersionInfo.xml`, so signature requests do not enter the update statistics.
@@ -952,7 +963,7 @@ curl -fsS https://kst4contest.hamradioonline.de/kst4ContestVersionInfo.xml.sig |
 openssl pkeyutl -verify -rawin -pubin -inkey feed-public.pem -in feed.xml -sigfile feed.sig
 ```
 
-The last command prints `Signature Verified Successfully`.
+`feed-public.pem` comes from the key generation (`openssl pkey -in feed-private.pem -pubout -out feed-public.pem`, see `docs/RELEASE_SIGNING.md`, step 1). The last command prints `Signature Verified Successfully`.
 
 ## Deployment boundary
 
