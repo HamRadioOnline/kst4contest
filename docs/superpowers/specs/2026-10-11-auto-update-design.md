@@ -420,7 +420,9 @@ Verhalten:
   dritte Feld explizit leer statt `null`.
 - **Paketauswahl.** Zur erkannten Installationsart das passende `<updatePackage>`; bei
   macOS nach der echten Architektur: `os.arch`, unter Rosetta (`sysctl.proc_translated`
-  gleich 1) `arm64`. `WINDOWS_ZIP` wählt das `windows-msi`-Paket. Ohne
+  gleich 1) `arm64`. Ein `macos-dmg`-Paket muss die Architektur zusätzlich im Dateinamen
+  tragen (`-macos-arm64.dmg` bzw. `-macos-x86_64.dmg`, wie `classifyAsset` in
+  `versionInfo.js`), damit ein Feed die Abbilder nicht vertauschen kann. `WINDOWS_ZIP` wählt das `windows-msi`-Paket. Ohne
   `updateReleaseKey` wird kein Paket gewählt (nur Hinweis): `SHA256SUMS.txt` wäre nicht
   prüfbar, und jeder Download endete in `CHECKSUM_MISSING`.
 
@@ -443,7 +445,10 @@ auf ein fremdes Repository noch auf ein älteres Release zeigen.
 **Prüfsumme.** Vor dem Download lädt der Dienst `SHA256SUMS.txt` und
 `SHA256SUMS.txt.sig` desselben Tags (je höchstens 64 KiB bzw. 1 KiB), prüft die
 Signatur mit `updateReleaseKey` und nimmt die Zeile zu `fileName`. Fehlt der Schlüssel,
-die Signatur, die Datei oder die Zeile, gibt es keinen Download, nur den Hinweis.
+die Signatur, die Datei oder die Zeile, gibt es keinen Download, nur den Hinweis. Die Datei
+wird streng gelesen: Jede nicht leere Zeile muss die Form `<sha256>  <dateiname>` haben
+(64 Hex-Zeichen, optional `*` als Binärmarke), sonst gilt die ganze Liste als fehlend
+(`CHECKSUM_MISSING`).
 
 **Ablauf.**
 
@@ -482,7 +487,8 @@ Der Download läuft auf dem Executor des Dienstes, nie auf dem AWT-Ereignisfaden
 - `fileName` gegen `^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$`, Endung passend zum
   `packageType` (`.msi`, `.dmg`, `.AppImage`); zusätzlich muss
   `updates.resolve(fileName).normalize().getParent()` der Update-Ordner sein. Damit
-  scheitern `C:evil.msi`, `..\x`, `.hidden` und Gerätenamen.
+  scheitern `C:evil.msi`, `..\x`, `.hidden` und Gerätenamen (`CON`, `PRN`, `AUX`, `NUL`,
+  `COM1`–`COM9`, `LPT1`–`LPT9` als Namensstamm, gleich welche Schreibweise und Endung).
 - `fileSizeBytes` größer null und kleiner 1 GiB; ausreichend Plattenplatz.
 - `packageType` erlaubt Download (`FLATPAK`, `UNKNOWN`, `LINUX_DEB`, `LINUX_RPM`,
   `LINUX_ARCH` nicht).

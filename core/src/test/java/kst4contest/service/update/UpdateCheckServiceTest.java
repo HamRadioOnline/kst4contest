@@ -427,6 +427,58 @@ class UpdateCheckServiceTest {
     }
 
     @Test
+    void macPackageMustCarryItsArchitectureInTheFileName() throws Exception {
+        // A feed that labels the Intel build as arm64 must not get it installed on Apple silicon.
+        FakeFeedSource source = new FakeFeedSource();
+        UpdatePackageInfo swapped = new UpdatePackageInfo(PackageType.MACOS_DMG, "arm64",
+                "KST4Contest-v1.50.1-macos-x86_64.dmg", 1_000_000L);
+        source.fetchResult = network(feed("1.50.1", swapped));
+        UpdateCheckResult result = manual(service(source, "1.50.0", PackageType.MACOS_DMG,
+                Clock.fixed(NOW, ZoneOffset.UTC), direct(), "aarch64", false));
+        assertEquals(UpdateCheckState.HINT_ONLY, result.state());
+        assertTrue(result.selectedPackage().isEmpty());
+
+        UpdatePackageInfo unlabelled = new UpdatePackageInfo(PackageType.MACOS_DMG, "arm64",
+                "KST4Contest-v1.50.1-macos.dmg", 1_000_000L);
+        source.fetchResult = network(feed("1.50.1", unlabelled));
+        assertTrue(manual(service(source, "1.50.0", PackageType.MACOS_DMG,
+                Clock.fixed(NOW, ZoneOffset.UTC), direct(), "aarch64", false)).selectedPackage().isEmpty());
+
+        UpdatePackageInfo proper = new UpdatePackageInfo(PackageType.MACOS_DMG, "arm64",
+                "KST4Contest-v1.50.1-macos-arm64.dmg", 1_000_000L);
+        source.fetchResult = network(feed("1.50.1", proper));
+        assertSame(proper, manual(service(source, "1.50.0", PackageType.MACOS_DMG,
+                Clock.fixed(NOW, ZoneOffset.UTC), direct(), "aarch64", false)).selectedPackage().orElseThrow());
+    }
+
+    @Test
+    void legacyNumericComparisonCountsThePatch() throws Exception {
+        // versionInfo.js encodes 1.50.1 as 1.501 and 1.50.0 as 1.50; the installed side must match.
+        FakeFeedSource source = new FakeFeedSource();
+        UpdateInformation info = new UpdateInformation();
+        info.setLatestVersionNumberOnServer(1.501);
+        source.fetchResult = network(new ParsedUpdateFeed(info, List.of()));
+        assertEquals(UpdateCheckState.UP_TO_DATE, manual(service(source, "1.50.1", PackageType.WINDOWS_MSI)).state());
+        assertEquals(UpdateCheckState.UP_TO_DATE, manual(service(source, "1.50.2", PackageType.WINDOWS_MSI)).state());
+        assertEquals(UpdateCheckState.HINT_ONLY, manual(service(source, "1.50.0", PackageType.WINDOWS_MSI)).state());
+
+        info.setLatestVersionNumberOnServer(1.50);
+        assertEquals(UpdateCheckState.UP_TO_DATE, manual(service(source, "1.50.0", PackageType.WINDOWS_MSI)).state());
+        assertEquals(UpdateCheckState.UP_TO_DATE,
+                manual(service(source, "1.50.0-rc03", PackageType.WINDOWS_MSI)).state());
+    }
+
+    @Test
+    void installedVersionNumberUsesTheWebsiteEncoding() {
+        assertEquals(1.50, UpdateCheckService.legacyVersionNumber("1.50.0"), 1e-9);
+        assertEquals(1.501, UpdateCheckService.legacyVersionNumber("1.50.1"), 1e-9);
+        assertEquals(1.411, UpdateCheckService.legacyVersionNumber("1.41.1"), 1e-9);
+        assertEquals(1.5010, UpdateCheckService.legacyVersionNumber("1.50.10"), 1e-9);
+        assertEquals(1.501, UpdateCheckService.legacyVersionNumber("1.50.1-rc03"), 1e-9);
+        assertEquals(0.0, UpdateCheckService.legacyVersionNumber("garbage"), 1e-9);
+    }
+
+    @Test
     void rosettaSelectsArm64() throws Exception {
         FakeFeedSource source = new FakeFeedSource();
         UpdatePackageInfo arm = pkg(PackageType.MACOS_DMG, "arm64");

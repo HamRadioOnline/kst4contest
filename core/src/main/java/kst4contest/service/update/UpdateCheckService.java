@@ -327,11 +327,22 @@ public final class UpdateCheckService {
                 || Duration.between(cacheTime, clock.instant()).compareTo(MAX_CACHE_AGE) > 0;
     }
 
-    /** The {@code major.minor} of the installed build as the legacy numeric version, e.g. 1.50. */
+    /** The installed build as the legacy numeric version of an old feed's {@code <versionNumber>}. */
     private double installedVersionNumber() {
-        String[] parts = info.appVersion().split("[.-]");
+        return legacyVersionNumber(info.appVersion());
+    }
+
+    /**
+     * Encodes {@code major.minor.patch} like {@code toAppVersionNumber} in {@code website/src/_data/versionInfo.js}:
+     * the patch digits are appended to the minor, a zero patch is dropped ({@code 1.50.1} gives 1.501,
+     * {@code 1.50.0} gives 1.50). A suffix is ignored; anything unreadable gives 0.
+     */
+    static double legacyVersionNumber(String version) {
+        String[] parts = version.split("-", 2)[0].split("\\.");
         try {
-            return Double.parseDouble(parts[0] + "." + parts[1]);
+            String patch = parts.length > 2 ? parts[2] : "";
+            String fraction = patch.matches("0*") ? parts[1] : parts[1] + patch;
+            return Double.parseDouble(parts[0] + "." + fraction);
         } catch (RuntimeException e) {
             return 0.0;
         }
@@ -349,11 +360,24 @@ public final class UpdateCheckService {
         String wanted = wantedArchitecture(installed);
         for (UpdatePackageInfo candidate : packages) {
             if (packagePolicy.checkPackage(candidate, installed).isEmpty()
-                    && wanted.equals(normalizeArchitecture(candidate.architecture()))) {
+                    && wanted.equals(normalizeArchitecture(candidate.architecture()))
+                    && fileNameNamesArchitecture(candidate, wanted)) {
                 return candidate;
             }
         }
         return null;
+    }
+
+    /**
+     * A disk image must name its architecture in the file name the way the release assets do
+     * ({@code -macos-arm64.dmg}, {@code -macos-x86_64.dmg}, see {@code classifyAsset} in {@code versionInfo.js}),
+     * so a feed cannot relabel the image of the other architecture. Other types have one architecture only.
+     */
+    private static boolean fileNameNamesArchitecture(UpdatePackageInfo candidate, String architecture) {
+        if (candidate.packageType() != PackageType.MACOS_DMG) {
+            return true;
+        }
+        return candidate.fileName().endsWith("-" + architecture + PackageType.MACOS_DMG.fileExtension());
     }
 
     private String wantedArchitecture(PackageType installed) {
