@@ -464,6 +464,19 @@ class UpdateDownloadServiceTest {
     }
 
     @Test
+    void aCancelAfterTheSuccessIsFixedIsANoOpAndSaysSo() throws Exception {
+        serveGood();
+        UpdateDownloadService s = service();
+        java.util.concurrent.atomic.AtomicReference<Boolean> cancelled = new java.util.concurrent.atomic.AtomicReference<>();
+        // The window between the final decision and the end of the run: a cancel here comes too late.
+        s.setAfterOutcomeHook(() -> cancelled.set(s.cancel()));
+        UpdateDownloadResult r = run(s);
+        assertTrue(r.ok(), "the success was decided first");
+        assertEquals(Boolean.FALSE, cancelled.get(), "a cancel that changed nothing must not claim it cancelled");
+        assertTrue(Files.exists(storage.target(FILE)));
+    }
+
+    @Test
     void cancelWithoutDownloadDoesNothing() throws Exception {
         serveGood();
         UpdateDownloadService s = service();

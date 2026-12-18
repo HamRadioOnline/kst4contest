@@ -34,6 +34,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.logging.Level;
@@ -73,6 +74,8 @@ public final class UpdateDownloadService {
     private volatile Executor streamCloser = UpdateDownloadService::closeOnOwnThread;
     /** Runs after a package is verified, before it is published; tests cancel here. */
     private volatile Runnable afterVerificationHook = () -> { };
+    /** Runs after the outcome of a run is fixed, before it is returned; tests cancel here. */
+    private volatile Runnable afterOutcomeHook = () -> { };
 
     public UpdateDownloadService(UpdateHttp http, BuildInfo info, UpdateStorage storage,
                                  ExecutorService executor, Clock clock) {
@@ -142,16 +145,22 @@ public final class UpdateDownloadService {
         this.afterVerificationHook = hook;
     }
 
+    /** Visible for tests. */
+    void setAfterOutcomeHook(Runnable hook) {
+        this.afterOutcomeHook = hook;
+    }
+
     /**
      * Aborts the running download, if any: the result becomes {@link UpdateError#CANCELLED} -- never a success,
      * even when the package was already verified -- and the temp file is deleted. Sets the flag at once and hands
      * the close of the open body stream to another thread, so it never blocks the caller (the event thread).
+     * A run whose outcome is already fixed is left alone.
+     *
+     * @return true if a running download was cancelled; false if none ran or its outcome was already fixed
      */
-    public void cancel() {
+    public boolean cancel() {
         Run run = active.get();
-        if (run != null) {
-            run.cancel(streamCloser);
-        }
+        return run != null && run.cancel(streamCloser);
     }
 
     /**
@@ -187,19 +196,28 @@ public final class UpdateDownloadService {
     private UpdateDownloadResult execute(UpdatePackageInfo pkg, String version, Run run) {
         try {
             UpdateDownloadResult result = transfer(pkg, version, run);
-            // Last word before the result is published: a cancel that came in is never reported as success.
-            return run.cancelled ? UpdateDownloadResult.failure(UpdateError.CANCELLED) : result;
+            // One atomic step decides between this success and a cancel: whichever wins is what is reported.
+            if (!run.finish()) {
+                return UpdateDownloadResult.failure(UpdateError.CANCELLED);
+            }
+            afterOutcomeHook.run();
+            return result;
         } catch (Failure f) {
-            return UpdateDownloadResult.failure(run.cancelled ? UpdateError.CANCELLED : f.error);
+            return failed(run, f.error);
         } catch (UpdateHttpException e) {
-            return UpdateDownloadResult.failure(run.cancelled ? UpdateError.CANCELLED : e.error());
+            return failed(run, e.error());
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Update download failed", e);
-            return UpdateDownloadResult.failure(run.cancelled ? UpdateError.CANCELLED : UpdateError.IO);
+            return failed(run, UpdateError.IO);
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Unexpected failure during the update download", e);
-            return UpdateDownloadResult.failure(run.cancelled ? UpdateError.CANCELLED : UpdateError.IO);
+            return failed(run, UpdateError.IO);
         }
+    }
+
+    /** Ends a failed run; a cancel that won the race is reported as such. */
+    private static UpdateDownloadResult failed(Run run, UpdateError error) {
+        return UpdateDownloadResult.failure(run.finish() ? error : UpdateError.CANCELLED);
     }
 
     private UpdateDownloadResult transfer(UpdatePackageInfo pkg, String version, Run run)
@@ -399,7 +417,7 @@ public final class UpdateDownloadService {
 
         @Override
         public void accept(long received) throws IOException {
-            if (run.cancelled) {
+            if (run.isCancelled()) {
                 throw new UpdateHttpException(UpdateError.CANCELLED, "Cancelled");
             }
             if (clock.instant().isAfter(deadline)) {
@@ -413,13 +431,32 @@ public final class UpdateDownloadService {
         }
     }
 
-    /** State of one download call, so a cancel can never hit the next one. */
+    /**
+     * State of one download call, so a cancel can never hit the next one. A run ends exactly once: either
+     * {@link #finish} or {@link #cancel} wins the transition out of RUNNING, never both.
+     */
     private static final class Run {
-        volatile boolean cancelled;
+        private static final int RUNNING = 0;
+        private static final int DONE = 1;
+        private static final int CANCELLED = 2;
+
+        private final AtomicInteger state = new AtomicInteger(RUNNING);
         volatile InputStream stream;
 
-        void cancel(Executor closer) {
-            cancelled = true;
+        /** Ends the run as finished; false when a cancel came first. */
+        boolean finish() {
+            return state.compareAndSet(RUNNING, DONE) || state.get() == DONE;
+        }
+
+        boolean isCancelled() {
+            return state.get() == CANCELLED;
+        }
+
+        /** Cancels a running run; false when it already ended, then nothing changes. */
+        boolean cancel(Executor closer) {
+            if (!state.compareAndSet(RUNNING, CANCELLED)) {
+                return false;
+            }
             InputStream current = stream;
             if (current != null) {
                 try {
@@ -431,13 +468,14 @@ public final class UpdateDownloadService {
                         }
                     });
                 } catch (RuntimeException e) {
-                    // no thread for the close: the flag still ends the run at the next progress step
+                    // no thread for the close: the state still ends the run at the next progress step
                 }
             }
+            return true;
         }
 
         void throwIfCancelled() throws Failure {
-            if (cancelled) {
+            if (isCancelled()) {
                 throw new Failure(UpdateError.CANCELLED);
             }
         }
