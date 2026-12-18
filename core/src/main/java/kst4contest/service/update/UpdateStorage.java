@@ -33,6 +33,11 @@ public class UpdateStorage {
     static final String TEMP_PREFIX = "download-";
     static final String TEMP_SUFFIX = ".tmp";
     private static final Duration TEMP_MAX_AGE = Duration.ofDays(1);
+    /**
+     * A package modified this recently stays in every clean-up: the launch preparation of any instance touches
+     * it, and the installer may open it only after that instance released the folder lock.
+     */
+    static final Duration PREPARED_PACKAGE_GRACE = Duration.ofHours(1);
 
     private final Path dir;
     private final Clock clock;
@@ -160,16 +165,19 @@ public class UpdateStorage {
      * Removes temp files older than one day and every package except {@code keepFileName}. Fresh temp files
      * stay: another instance may still be writing them. A package is a file with a package extension
      * ({@code .msi}, {@code .dmg}, {@code .AppImage}); everything else in the folder -- the feed cache, its
-     * signature, the time of the last check, the installer logs, the lock -- is never touched. Call it while
-     * holding the lock, or before any download starts.
+     * signature, the time of the last check, the installer logs, the lock -- is never touched. A package modified
+     * within {@link #PREPARED_PACKAGE_GRACE} stays as well, even when it is not {@code keepFileName}: another
+     * instance may have just prepared it for launch. A later clean-up removes it. Call it while holding the lock,
+     * or before any download starts.
      */
     public void cleanUp(Optional<String> keepFileName) {
         if (!Files.isDirectory(dir)) {
             return;
         }
         Instant cutoff = clock.instant().minus(TEMP_MAX_AGE);
+        Instant preparedCutoff = clock.instant().minus(PREPARED_PACKAGE_GRACE);
         try (Stream<Path> entries = Files.list(dir)) {
-            entries.forEach(entry -> cleanUpEntry(entry, keepFileName, cutoff));
+            entries.forEach(entry -> cleanUpEntry(entry, keepFileName, cutoff, preparedCutoff));
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Could not clean the update folder", e);
         }
@@ -217,7 +225,7 @@ public class UpdateStorage {
         Instant cutoff = clock.instant().minus(TEMP_MAX_AGE);
         try (Stream<Path> entries = Files.list(dir)) {
             entries.filter(entry -> isTempName(entry.getFileName().toString()))
-                    .forEach(entry -> cleanUpEntry(entry, Optional.empty(), cutoff));
+                    .forEach(entry -> cleanUpEntry(entry, Optional.empty(), cutoff, Instant.MAX));
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Could not clean the update folder", e);
         }
@@ -227,7 +235,7 @@ public class UpdateStorage {
         return name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX);
     }
 
-    private void cleanUpEntry(Path entry, Optional<String> keep, Instant cutoff) {
+    private void cleanUpEntry(Path entry, Optional<String> keep, Instant cutoff, Instant preparedCutoff) {
         String name = entry.getFileName().toString();
         if (name.equals(LOCK_NAME) || !UpdateLimits.FILE_NAME.matcher(name).matches()
                 || Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
@@ -240,7 +248,10 @@ public class UpdateStorage {
                     Files.deleteIfExists(entry);
                 }
             } else if (isPackageName(name) && (keep.isEmpty() || !keep.get().equals(name))) {
-                Files.deleteIfExists(entry);
+                Instant modified = Files.getLastModifiedTime(entry, LinkOption.NOFOLLOW_LINKS).toInstant();
+                if (modified.isBefore(preparedCutoff)) {
+                    Files.deleteIfExists(entry);
+                }
             }
         } catch (IOException e) {
             LOG.log(Level.FINE, "Could not remove " + name, e);

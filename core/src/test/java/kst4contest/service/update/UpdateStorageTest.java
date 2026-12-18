@@ -31,6 +31,13 @@ class UpdateStorageTest {
         return new UpdateStorage(dir.resolve("updates"), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
+    /** Writes a package last modified well before the grace time, so clean-up may remove it. */
+    private static Path oldPackage(Path file, byte[] content) throws Exception {
+        Files.write(file, content);
+        Files.setLastModifiedTime(file, FileTime.from(NOW.minus(UpdateStorage.PREPARED_PACKAGE_GRACE).minusSeconds(60)));
+        return file;
+    }
+
     @Test
     void secondLockFails() throws Exception {
         UpdateStorage a = storage();
@@ -91,12 +98,27 @@ class UpdateStorageTest {
     }
 
     @Test
+    void aPackagePreparedWithinTheGraceTimeStaysEvenWhenNotKept() throws Exception {
+        UpdateStorage s = storage();
+        Path fresh = s.target("KST4Contest-1.51.0.msi");
+        Path old = s.target("KST4Contest-1.49.0.msi");
+        Files.write(fresh, new byte[]{1});
+        Files.write(old, new byte[]{2});
+        // Another instance prepared "fresh" a moment ago; its installer has not opened it yet.
+        Files.setLastModifiedTime(fresh, FileTime.from(NOW.minus(Duration.ofMinutes(59))));
+        Files.setLastModifiedTime(old, FileTime.from(NOW.minus(Duration.ofMinutes(61))));
+        s.cleanUp(Optional.of("KST4Contest-1.52.0.msi"));
+        assertTrue(Files.exists(fresh), "a package touched within the grace time stays");
+        assertFalse(Files.exists(old), "an older package that is not kept goes");
+    }
+
+    @Test
     void cleanUpKeepsCurrentRemovesOthers() throws Exception {
         UpdateStorage s = storage();
         Path keep = s.target("KST4Contest-1.50.0.msi");
         Path other = s.target("KST4Contest-1.49.0.msi");
         Files.write(keep, new byte[]{1});
-        Files.write(other, new byte[]{2});
+        oldPackage(other, new byte[]{2});
         Path freshTemp = s.newTempFile();
         s.tryLock().orElseThrow().close();
 
@@ -112,7 +134,7 @@ class UpdateStorageTest {
     void cleanUpIfIdleAsksTheSkipUnderTheLockAndThenDeletesNothing() throws Exception {
         UpdateStorage s = storage();
         Path planned = s.target("KST4Contest-1.51.0.msi");
-        Files.write(planned, new byte[]{1});
+        oldPackage(planned, new byte[]{1});
         UpdateStorage probe = storage();
         java.util.concurrent.atomic.AtomicBoolean askedUnderLock = new java.util.concurrent.atomic.AtomicBoolean();
         // A launch was planned after the caller's early check but before the lock was taken.
@@ -132,7 +154,7 @@ class UpdateStorageTest {
     void cleanUpIfIdleSkipsWhileAnotherHolderHasTheLock() throws Exception {
         UpdateStorage s = storage();
         Path other = s.target("KST4Contest-1.49.0.msi");
-        Files.write(other, new byte[]{2});
+        oldPackage(other, new byte[]{2});
         // Another instance (or the launch preparation) holds the folder.
         UpdateStorage.FolderLock held = storage().tryLock().orElseThrow();
         try {
@@ -151,7 +173,7 @@ class UpdateStorageTest {
     void cleanUpWithoutKeepRemovesAllPackages() throws Exception {
         UpdateStorage s = storage();
         Path p = s.target("a.msi");
-        Files.write(p, new byte[]{1});
+        oldPackage(p, new byte[]{1});
         s.cleanUp(Optional.empty());
         assertFalse(Files.exists(p));
     }
@@ -165,8 +187,8 @@ class UpdateStorageTest {
         Path sig = Files.write(updates.resolve("kst4ContestVersionInfo.xml.sig"), new byte[]{1});
         Path lastCheck = Files.write(updates.resolve("last-check"), new byte[]{1});
         Path msiLog = Files.write(updates.resolve("kst4contest-msi-install.log"), new byte[]{1});
-        Path appImage = Files.write(updates.resolve("KST4Contest-1.49.0-x86_64.AppImage"), new byte[]{1});
-        Path dmg = Files.write(updates.resolve("KST4Contest-1.49.0-arm64.dmg"), new byte[]{1});
+        Path appImage = oldPackage(updates.resolve("KST4Contest-1.49.0-x86_64.AppImage"), new byte[]{1});
+        Path dmg = oldPackage(updates.resolve("KST4Contest-1.49.0-arm64.dmg"), new byte[]{1});
 
         s.cleanUp(Optional.empty());
 

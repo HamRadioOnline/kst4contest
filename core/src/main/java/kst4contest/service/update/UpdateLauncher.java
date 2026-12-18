@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.util.HashMap;
@@ -66,6 +67,7 @@ public final class UpdateLauncher {
     private final FileMover mover;
     private final long verifyTimeoutSeconds;
     /** Only for the folder lock, which is shared with the download service and other instances. */
+    private final Clock clock = Clock.systemUTC();
     private final UpdateStorage storage;
 
     public UpdateLauncher(ProcessStarter starter, RuntimePackageTypeResolver resolver, Path updatesDir,
@@ -80,7 +82,7 @@ public final class UpdateLauncher {
         this.starter = starter;
         this.resolver = resolver;
         this.updatesDir = updatesDir.toAbsolutePath().normalize();
-        this.storage = new UpdateStorage(this.updatesDir, Clock.systemUTC());
+        this.storage = new UpdateStorage(this.updatesDir, clock);
         this.env = env;
         this.ownPid = ownPid;
         this.publisher = publisher;
@@ -125,6 +127,7 @@ public final class UpdateLauncher {
         if (recheck != null) {
             return UpdateLaunchPlan.failed(recheck, null);
         }
+        markPrepared(abs);
         String sha = expectedSha256.toLowerCase(java.util.Locale.ROOT);
         switch (type) {
             case WINDOWS_MSI:
@@ -160,6 +163,19 @@ public final class UpdateLauncher {
             return parent.toRealPath().equals(updatesDir.toRealPath());
         } catch (IOException | RuntimeException e) {
             return false;
+        }
+    }
+
+    /**
+     * Touches the package, so the clean-up of every instance keeps it for {@link UpdateStorage#PREPARED_PACKAGE_GRACE}
+     * after this instance released the folder lock and before the installer opens it. A failure only loses that
+     * protection; it is no reason to stop the launch.
+     */
+    private void markPrepared(Path file) {
+        try {
+            Files.setLastModifiedTime(file, FileTime.from(clock.instant()));
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not mark the prepared update package", e);
         }
     }
 

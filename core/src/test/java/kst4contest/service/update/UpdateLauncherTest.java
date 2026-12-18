@@ -217,6 +217,18 @@ class UpdateLauncherTest {
     }
 
     @Test
+    void prepareRefreshesThePackagesTimeSoAnotherInstanceKeepsIt() throws Exception {
+        Path dmg = download("a.dmg", "dmg");
+        java.nio.file.attribute.FileTime old = java.nio.file.attribute.FileTime.from(
+                java.time.Instant.now().minus(java.time.Duration.ofDays(3)));
+        Files.setLastModifiedTime(dmg, old);
+        assertTrue(launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, dmg, sha(dmg)).ok());
+        java.time.Instant touched = Files.getLastModifiedTime(dmg).toInstant();
+        assertTrue(touched.isAfter(java.time.Instant.now().minus(java.time.Duration.ofMinutes(5))),
+                "prepare marks the package as just prepared: " + touched);
+    }
+
+    @Test
     void dmgPlanUsesUsrBinOpen() throws Exception {
         Path dmg = download("a.dmg", "dmg");
         UpdateLaunchPlan plan = launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, dmg, sha(dmg));

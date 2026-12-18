@@ -509,7 +509,11 @@ Der Download läuft auf dem Executor des Dienstes, nie auf dem AWT-Ereignisfaden
 **Aufräumen.** Beim Start löscht `UpdateStorage` nur Temp-Dateien älter als einen Tag
 (`cleanUpTempFiles()`); ein Paket des aktuellen Angebots darf dabei nicht verschwinden,
 weil beim Start noch kein Angebot bekannt ist. Heruntergeladene Pakete räumt der Dienst
-nach einem Check weg (`cleanUpIfIdle(keep)`), und zwar jedes außer der angebotenen Datei.
+nach einem Check weg (`cleanUpIfIdle(keep)`), und zwar jedes außer der angebotenen Datei und
+außer Paketen, deren Änderungszeit weniger als eine Stunde zurückliegt: `UpdateLauncher.prepare`
+setzt sie nach der Nachprüfung auf jetzt, damit auch eine zweite Instanz (andere Version, anderer
+Pakettyp, derselbe Ordner) das Paket nicht löscht, bevor der Installer es geöffnet hat. Ein
+späteres Aufräumen entfernt es.
 Das geschieht nur unter der Sperre auf `.lock`; hält sie jemand (Download, Vorbereitung des
 Starts, andere Instanz), entfällt das Aufräumen bis zum nächsten Check. Auch
 `UpdateLauncher.prepare` hält die Sperre für seine ganze Dauer und meldet sonst `BUSY`; so

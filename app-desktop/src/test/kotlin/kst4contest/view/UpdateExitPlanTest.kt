@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.time.Duration
+import java.time.Instant
 import java.time.Clock
 import java.util.Optional
 
@@ -51,6 +54,8 @@ class UpdateExitPlanTest {
         val updates = Files.createDirectories(dir.resolve("updates"))
         val storage = UpdateStorage(updates, Clock.systemUTC())
         val planned = Files.writeString(updates.resolve("KST4Contest-1.51.0-arm64.dmg"), "x")
+        // Older than the grace time for just-prepared packages, so only the plan protects it here.
+        Files.setLastModifiedTime(planned, FileTime.from(Instant.now().minus(Duration.ofHours(2))))
         val plan = UpdateExitPlan()
         plan.begin("1.51.0", "KST4Contest-1.51.0-arm64.dmg")
 
