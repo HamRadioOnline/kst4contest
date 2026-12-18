@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE praktiKST [<!ENTITY xxe SYSTEM "file:///etc/hosts">]>
+<praktiKST>
+    <latestVersion>
+        <versionNumber>1.44</versionNumber>
+        <semanticVersion>1.44.0</semanticVersion>
+        <adminMessage>&xxe;</adminMessage>
+        <majorChanges></majorChanges>
+        <latestVersionPathOnWebserver>https://example.invalid/</latestVersionPathOnWebserver>
+    </latestVersion>
+</praktiKST>

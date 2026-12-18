@@ -1,0 +1,652 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<praktiKST>
+    <latestVersion>
+        <versionNumber>1.44</versionNumber>
+        <semanticVersion>1.44.0</semanticVersion>
+        <adminMessage></adminMessage>
+        <majorChanges>- [FEATURE] grouping at the map...
+- [FEATURE] Rebroadcast all Contest QSO's broadcasts the entire log as &lt;contactreplace&gt; datagrams.
+- [FEATURE] Band availability options
+- [FEATURE] map window behaviour
+- [FEATURE] 50/70 MHz
+- [REFACTORING] B+ opportunity
+- [FEATURE] Priority boost on B+
+- [FEATUR</majorChanges>
+        <latestVersionPathOnWebserver>https://github.com/HamRadioOnline/kst4contest/releases/tag/v1.44.0</latestVersionPathOnWebserver>
+    </latestVersion>
+    <needUpdateSinceLastVersion>
+        <filename>nothing</filename>
+    </needUpdateSinceLastVersion>
+<roadmap>
+        <featurerequest>
+            <featureDescription>Cyclic update of own name in chat to actual QRG</featureDescription>
+            <requestDate>2024-02</requestDate>
+            <state>open</state>
+        </featurerequest>
+        <featurerequest>
+            <featureDescription>Acoustic warnings</featureDescription>
+            <requestDate>2023-12</requestDate>
+            <state>added</state>
+        </featurerequest>
+        <featurerequest>
+            <featureDescription>Airscout support</featureDescription>
+            <requestDate>2023-03</requestDate>
+            <state>added</state>
+        </featurerequest>
+        <featurerequest>
+            <featureDescription>cyclic beacon messages in public chat</featureDescription>
+            <requestDate>2023-03</requestDate>
+            <state>added</state>
+        </featurerequest>
+    </roadmap>
+<bugsReported>
+        <bug>
+            <bugdescription>
+stations like ol7c-7 and ol7c-2 will not be marked as worked if only "ol7c"
+is in the log. Need to interprete that. May ignore suffix starting with "-"</bugdescription>
+            <state>solved</state>
+        </bug>
+        <bug>
+            <bugdescription>
+worked callsigns table is updated only once after connected to chat
+Should be available directly after program started.
+But Reset works all time</bugdescription>
+            <state>open</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request: language-specific strings, maybe based to an xml file
+            </bugdescription>
+            <state>open</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request: Macros
+            </bugdescription>
+            <state>added</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            Automatic elimination of calls already connected from the log
+            </bugdescription>
+            <state>added</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            Limitation of users beyond a certain QRB
+            </bugdescription>
+            <state>added</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            User division for QTF perhaps settable based on the antenna lobe
+            </bugdescription>
+            <state>added</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            Notification of new incoming users</bugdescription>
+            <state>added</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            Evidence of a call which was written but not responded to.
+            </bugdescription>
+            <state>added</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            direction based reachable-warnings:
+            if the chatclient detects a realised qso between two stations which both must have
+            directed their beams to my station, there should be an instant warning to me for
+            working at least one of the stations at the detected qrg</bugdescription>
+            <state>open</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            implement ASShowpath message to airacout;
+            by doubleclicking a callsign in the chatmember list, the path and plane state should be
+            provided by airscout </bugdescription>
+            <state>open</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            make chatlines copyable to the clipboard...</bugdescription>
+            <state>open</state>
+        </bug>
+        <bug>
+            <bugdescription>feature request:
+            adding an activity detection for sensing if another chatmembers alive-state</bugdescription>
+            <state>added</state>
+        </bug>
+        <bug>
+            <bugdescription>On sql error close the connection to make a clean exit</bugdescription>
+            <state>open</state>
+        </bug>
+        <bug>
+            <bugdescription>SETNAME /MYQRG in options menu doesnt work</bugdescription>
+            <state>solved</state>
+        </bug>
+        <bug>
+            <bugdescription>Disconnect button does not work (DL5ZK)</bugdescription>
+            <state>solved</state>
+        </bug>
+        <bug>
+            <bugdescription>Password-wrong error not displayed (DO5SA)</bugdescription>
+            <state>solved</state>
+        </bug>
+        <bug>
+            <bugdescription>/CQ isnt written on own PMs</bugdescription>
+            <state>solved</state>
+        </bug>
+        <bug>
+            <bugdescription>rightclick-textsnippets arent available in cq-table</bugdescription>
+            <state>solved</state>
+        </bug>
+    </bugsReported>
+    <changeLog>
+        <changedVersionNumber>1.44.0</changedVersionNumber>
+        <date>2026-09-04</date>
+        <description>Release v1.44.0</description>
+        <added></added>
+        <changed>- Serialize Flatpak repo publishes to prevent non-fast-forward push failures by @Rsclub22 with @Copilot in https://github.com/praktimarc/kst4contest/pull/88</changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+    <changeLog>
+        <changedVersionNumber>1.43.1</changedVersionNumber>
+        <date>2026-09-03</date>
+        <description>Release v1.43.1</description>
+        <added></added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+    <changeLog>
+        <changedVersionNumber>1.43.0</changedVersionNumber>
+        <date>2026-09-03</date>
+        <description>Release v1.43.0</description>
+        <added>- [FEATURE] grouping at the map...</added>
+        <changed></changed>
+        <fixed>- [BUG] DXCluster message format
+- [BUG] reported, worked-db
+- Linux does not send messages [Stacktrace added later]</fixed>
+        <removed></removed>
+    </changeLog>
+    <changeLog>
+        <changedVersionNumber>1.42.0</changedVersionNumber>
+        <date>2026-08-22</date>
+        <description>Release v1.42.0</description>
+        <added>- [FEATURE] Rebroadcast all Contest QSO's broadcasts the entire log as &lt;contactreplace&gt; datagrams.
+- [FEATURE] Band availability options
+- [FEATURE] map window behaviour
+- [FEATURE] 50/70 MHz
+- [REFACTORING] B+ opportunity
+- [FEATURE] Priority boost on B+
+- [FEATURE] Online Indicator
+- [FEATURE] Reset-Button for the map
+- [FEATURE] center horizontal slider
+- [FEATURE] QTF degree, manual change
+- Displaying where an Station is active.</added>
+        <changed>Band context everywhere, a robust ON4KST link and signed macOS packages
+v1.42 brings several previously separate calculations together: band information, Worked status, NOT-QRV marks, callsign suffixes and frequencies are now used consistently by the user list, the station map, the priority calculation and the external interfaces.
+- **Visible ON4KST connection state** — a compact `LINK` indicator shows the real state of the chat link: green = authenticated and synchronised, yellow = connecting or synchronising, red = lost connection, error or reconnect backoff.
+- **Shared band-opportunity calculation** — a central `BandOpportunityResolver` evaluates recent QRGs, band designators in station names, active callsign variants, Worked information and NOT-QRV marks. User list, *New bands*, band-upgrade hint, Priority Score, station map and automatic band selection now share one basis.
+- **Extended band status display** — the band columns now distinguish `X` (worked on this band), `a` (offered, unworked band of a completely new callsign), `B+` (offered, unworked band of a callsign already worked elsewhere) and `o` (locator square already worked on this band). Codes combine, e.g. `ao` or `B+o`; the additional `a`/`o` indicators can be hidden separately.
+- **50 and 70 MHz support** — in station settings, Worked/NOT-QRV handling, user list, filters, internal database, UCXLog processing and the Win-Test listener. Existing databases are migrated automatically.
+- **Global message tabs** — public messages, ON4KST DX cluster messages and directed messages between other stations can be shown directly in the main window; the separate monitor window remains available and uses the same message stores.
+- **Manual QTF input** — the antenna direction can be changed inside KST4Contest when PSTRotator is not in use.
+- **Filter reset** — a dedicated button that reliably clears all active user-list filter predicates.
+- **Map clustering** — nearby stations are grouped at lower zoom levels; the selected station and relevant direction opportunities stay individually visible.
+- **Hideable path analysis** — the terrain profile section of the station map can be hidden completely; the state survives a restart.
+- **DXLog full-log import** — the UCXLog-compatible UDP listener now also processes `contactreplace`, so a complete log broadcast from DXLog.net can be imported.
+- **Session-based ON4KST connection lifecycle** — socket, reader, writer, message bus and queues belong to one identified session, so threads of an obsolete connection can no longer touch its replacement. `ONLINE` is reported only after an accepted login and complete user lists. Connect, login and synchronisation use bounded timeouts; heartbeat, missing traffic, EOF and I/O failures trigger controlled reconnects with backoff.
+- **Validated ON4KST protocol commands** — outgoing frames are built centrally and checked for valid categories, locators and forbidden delimiters. Since ON4KST keeps one locator per TCP session, the main locator is used for both chat categories and a conflicting secondary configuration is logged instead of sent.
+- **More precise QRG recognition** — bare three-digit numbers count as QRGs only with a frequency context, so signal reports, band designators and unrelated numbers produce far fewer false frequencies. Relative QRGs first use a station-specific band context no older than 30 minutes; the global fallback band is now a dropdown of supported bands and applies to the whole QRG parser, not just DX cluster spots. Frequencies are displayed with at least three decimals, including above 10 GHz.
+- **Band-aware AirScout and path calculations** — a realistic frequency is derived per station and mapped to canonical AirScout bands; AirScout, *Calc selected* and the map path analysis share one `PropagationFrequencyResolver`, and an explicitly selected reachability band is honoured. The obsolete 430 MHz fallback is now 432 MHz.
+- **Separate callsign variants with shared base-callsign data** — active members are distinguished by full callsign incl. suffix and chat category, while Worked flags, NOT-QRV information and Priority Scores are still evaluated across variants of the same base callsign.
+- **Corrected Priority Score eligibility** — stations without a common available band, or with an overriding NOT-QRV mark, no longer appear as priority candidates; an open band at a station already worked elsewhere can earn a separate Priority Boost. The penalty on a failed sked was fixed.
+- **Sked workflow** — the band is chosen from the locally enabled bands, `SSB`/`CW` is selected explicitly instead of being guessed from the band, the QRG must match the selected band, KST suffixes are stripped for the logging target while portable components are preserved, `ADDSKED` timestamps are correct, a failed handover keeps the internal sked, and timeline plus reminders address the exact visible KST callsign.
+- **Reworked beacon and automatic replies** — one shared timer for both chat categories with separate switches and texts, minimum interval of two minutes, 120-character limit, plausibility checks and beacon state restored from the configuration at startup.
+- **Central variable resolution** — beacons, shortcuts, snippets and other generated texts go through one shared resolver.
+- **UI polish** — truncated messages show a tooltip, recognised URLs open in the system browser, the filter bar stays compact and only wraps when space is genuinely insufficient (centre divider can move further right), the map view moved topics into the head bar, and PSTRotator port ranges are plausibility-checked without blocking the UI.
+- **Callsign sniffer** — sniffing now works on the raw callsign and avoids duplicate entries.
+- **Improved version comparison** — versions are compared semantically, so patch and Nightly versions are no longer misclassified.
+- **Reliable initial user list** — invalid or incomplete `UA0` records are rejected individually instead of blocking following members; valid entries are staged per category and published as one complete snapshot.
+- **User list disappearing after login** — repeated `UE` end markers are detected and ignored, so a populated user list cannot be replaced by an empty snapshot.
+- **Failed initial connection and lost sockets** — an unavailable server no longer causes an endless or busy-wait loop; the UI stays responsive, and closed or silent sockets are detected reliably.
+- **Message-bus diagnostics** — correctly processed frames are no longer reported as `Critical, detected unhandled Chatmessage`.
+- **Long-running station-selection failure** — chat members are decoupled from the JavaFX view, so selection models no longer break after hours of runtime (#51).
+- **No phantom chat members from UM3** — historical server messages no longer create entries for stations that are not logged in.
+- **Messages to callsigns with suffixes** — several active variants of one base callsign no longer overwrite each other (#73).
+- **DX cluster locators** — reporting and reported station no longer share the same locator (#48); spots are also sent when no AP lies between the station and the operator.
+- **Worked state in "QSO of the other"** — the Worked columns use the correct transmitting and receiving station again.
+- **Missing SECONDAP data** — an absent second aircraft-scatter opportunity no longer triggers an invalid text selection and JavaFX exception.
+- **Historical callsigns** — selecting or highlighting a callsign that left the user list no longer throws.
+- **Filter reset** — all predicates are actually removed and the button state matches the effective filter state (#50).
+- German and English manuals were systematically checked against the source, extended and re-screenshotted — they now describe how information is derived and where the limits of a result lie.
+- **Signed and notarized macOS packages** — the Apple Silicon and Intel DMGs are signed with an Apple Developer ID and notarized, with the ticket stapled. First launch works by double-click, offline included, for Nightly, Beta and Stable alike. Windows packages remain unsigned.
+- **Correct bundle identifier and version on macOS** — the app identifies as `de.x08.KST4Contest` and carries its real version instead of `1.0`. Existing settings are unaffected (data lives in `~/.praktiKST/`).
+- AUR provides `kst4contest-bin`, `kst4contest` and `kst4contest-git`; the download page separates Stable, Beta and Nightly and only offers packages of the matching channel; Nightly builds come from `main` automatically.
+- The jpackage module list is derived from `module-info.java` instead of sixteen copies, and `jdk.net` is part of every packaging module list.
+- New KST4Contest logo in higher resolution, plus an SVG source.
+- Terrain data comes from Open-Meteo (Copernicus GLO-90) with at most 100 elevation samples per path.
+- The atmospheric K factor is fixed at `4/3`, and 10 m antenna height above ground is assumed for the remote station.
+- AirScout aircraft-scatter information and the map terrain analysis remain separate assessments.
+- More detailed configuration of station height, frequency and K factor is tracked in [#74](https://github.com/praktimarc/kst4contest/issues/74).
+- Add selected-band activity indicator for stations in map and details by @Rsclub22 with @Copilot in https://github.com/praktimarc/kst4contest/pull/53
+- implement #49
+- Bugfix/51 selectionmodel fix
+- on4kst: session-scoped connection supervisor
+- on4kst: add jdk.net to every packaging module list
+- Macos signing
+- @Rsclub22 with @Copilot made their first contribution in https://github.com/praktimarc/kst4contest/pull/53
+@praktimarc, @Rsclub22 and @Copilot</changed>
+        <fixed>- [BUG] Station mit unterschiedlichen SSIDs nicht anschreibbar
+- [BUG] [Google Jules Finding] Exception Handling for chat start
+- [BUG] Airscout QRG information
+- [BUG] Message window size
+- [BUG] Sendtextfield gets overwritten by map update
+- [BUG] Station selection model does not work after a few hours
+- [BUG] Ensure filter predicate reset if user clicks a filter reset button
+- [BUG] DXCluster Locator of recv and sender is the same</fixed>
+        <removed></removed>
+    </changeLog>
+    <changeLog>
+        <changedVersionNumber>1.41.1</changedVersionNumber>
+        <date>2026-07-08</date>
+        <description>Release v1.41.1</description>
+        <added></added>
+        <changed>Hotfix of Bug #56</changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+    <changeLog>
+        <changedVersionNumber>1.41.0</changedVersionNumber>
+        <date>2026-07-01</date>
+        <description>Release v1.41.0</description>
+        <added>- Score of Top-Priority Candidates in the user section
+- Broadcast Messages (To ALL Station in Contest) in seperate Window</added>
+        <changed>Migration to Github
+- Band and Frequency Detection per Chatmember — KST4Contest identifies which bands or frequencies a station appears active or reachable on based on chat data. This information is integrated into the display and prioritization.
+- Band Alert — If a logged station could be of interest on other locally active bands, KST14Contest can alert the user.
+- Sked Reminder ALERT — New reminder function for planned Skeds to ensure that agreed contacts are not forgotten during contest operation.
+- Skedfail Button — Failed Skeds can be marked; this allows the station to be handled differently in terms of score and workflow.
+- Win-Test SKED Push via UDP — Skeds can be passed to Win-Test via a LOCKSKED/ADDSKED/UNLOCKSKED sequence. This feature is configurable in the preferences and disabled by default.
+- Win-Test Broadcast Defaults and SKed Workflow — Improved broadcast addresses, frequency formats, mode selection, and notes including locator/azimuth.
+- PSTRotator Interface — KST4Contest received an interface to PSTRoter to better integrate antenna direction and rotator workflow.
+- QSO /-Callsign Sniffer — Callsigns or QSO-relevant information can be detected and utilized for further workflow.
+- Chat History at Startup — Historical chat data can be loaded upon startup, allowing the client to quickly gain relevant context for scoring, activity, and station identification.
+- Station Map / Map View — New map view with station markers, your own location, locator/Maidenhead reference, connection line, and antenna/beam representation.
+- Local Leaflet /-TileProxy Backend — The map function utilizes embedded Leaflet resources and a local TileProxy approach, making the map more portable and independent.
+- Maidenhead /-Grid Overlay — The map can display locator/grid information; recently added Grid-Square coloring.
+- Path /-Terrain /-Horizon Profile — Map documentation describes a path profile with terrain, Fresnel, and horizon information for the selected link.
+- Tropo /-AS Reachability Filters — New filters and sorting were added for Tropospheric reachability, AirScoop availability, large locator fields, and priority.
+- Reachability Band Selector — Added a band selection for range/Troposphere calculations.
+- 4-Char Locator Filter — Locator evaluations can be reduced to 4-character fields; this improves overview and performance.
+- KST Testserver Support — A KST server test server was added into the Source.
+@praktimarc and @Rsclub22</changed>
+        <fixed>- [BUG]
+- [BUG] Programmstart kann ohne selektieren keine Nachrichten senden
+- KST4Contest crashes after to many messages or to much RAM Usage
+- Scaling Problem at 1280x800 screen resolution</fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.40</changedVersionNumber>
+        <date>2026-02-16</date>
+        <description>Many changes and fixes</description>
+        <added>
+- Win-Test support (cannot be disabled yet, beta)
+- QSO sniffer which filters messages from configurable callsign lists into the private-message window
+- Chat-member score system. Each chat member receives a score based on antenna direction, activity time,
+  activity message count, positive signals, active bands, active frequencies, sked direction (degrees),
+  self-handed rate, sked-made rate and other factors
+- Chat-member band and frequency recognition: all active bands of each other chat member are now listed
+- Band alert for logged stations
+- Sked reminder alert with automatic messages at 2+1 / 5+2+1 / 10+5+2+1 minutes
+- PSTRotator interface
+- Airplane timeline
+- Sked-fail button in the further-information panel
+- Win-Test log-synchronisation interface can now be enabled and disabled in Preferences
+- Load chat history at startup
+        </added>
+        <changed>
+- Added saved options for server DNS and port
+- Added saved option to enable or disable the PSTRotator interface
+- Added saved option to enable or disable the Win-Test interface
+- Added saved option for the callsign sniffer
+- Added saved option: boolean GUI_darkModeActiveByDefault = false
+- Added AP notes to internal DX cluster spots
+- Generic auto-answer fires at most once every 45 seconds per receiving callsign
+        </changed>
+        <fixed>
+- User list is sorted automatically when a new member signs on
+- Poison-pill messages now terminate exactly one client instance (bug report 9A2HM)
+- wtKST crash when KST4Contest disconnects
+- wtKST crash while KST4Contest is running (many reporters)
+- Win-Test: logging per band excludes previously worked bands (bug report SM6VTZ)
+- The PSTRotator socket now closes when the disconnect button is used
+- The AirScout map was not updated (bug report SM0RJV)
+- QTFDefault was not saved correctly (bug report SM0RJV)
+- The Show Path in AirScout button worked only with fixed server strings (bug report 9A2HM)
+- The version number was displayed incorrectly
+- Problems with suffixes such as /P and -2 are now fixed throughout the application
+- Dark mode: padding of QRG fields fixed
+        </fixed>
+        <removed>
+- Date display removed to save space; only the time is relevant
+        </removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.31</changedVersionNumber>
+        <date>2025-12-13</date>
+        <description>Many changes and a hotfix</description>
+        <added>
+- Win-Test support (cannot be disabled yet, beta)
+- PSTRotator support (cannot be disabled yet, beta)
+- AirScout fix (calculations now depend on CPU load)
+- QSO sniffer
+        </added>
+        <changed>
+- DNS from www.on4kst.info to www.on4kst.org (hotfix, now configurable in preferences)
+        </changed>
+        <fixed>
+- An endless loop in an error case froze the client
+- PSTRotator socket closes when the disconnect button is used
+- Dark mode: padding of QRG fields fixed
+        </fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.266</changedVersionNumber>
+        <date>2025-10-03</date>
+        <description>AirScout interface did not work with multiple sign-ons</description>
+        <added>nothing</added>
+        <changed>nothing</changed>
+        <fixed>
+Fixed by using the raw callsign (without a -2 suffix, etc.) when communicating with AirScout.
+Thank you very much for testing this, Kreso 9A2HM!
+        </fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.265</changedVersionNumber>
+        <date>2025-09-28</date>
+        <description>Direction buttons now stay coloured when activated</description>
+        <added>nothing</added>
+        <changed>nothing</changed>
+        <fixed>The buttons now stay coloured when activated</fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.264</changedVersionNumber>
+        <date>2025-08-02</date>
+        <description>Changed the callsign-recognition pattern for Simplelogfile</description>
+        <added>nothing</added>
+        <changed>nothing</changed>
+        <fixed>
+Callsigns such as S53CC and S51A are now correctly marked as worked in SimpleLogFile.txt.
+(bug report by Boris, S53CC)
+        </fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.263</changedVersionNumber>
+        <date>2025-06-08</date>
+        <description>AirScout communication and login name</description>
+        <added>nothing</added>
+        <changed>
+Only entries with a QRB below the maximum QRB are sent to AirScout at 60-second intervals (previously 12 seconds for all entries).
+        </changed>
+        <fixed>
+- AirScout communication message count greatly reduced
+- Name in chat can now be saved
+- AirScout client name fixed (was hard-coded as "KST")
+73 / DO5AMF
+        </fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.262</changedVersionNumber>
+        <date>2025-05-21</date>
+        <description>Freezes caused by receiving messages before user login should now be fixed</description>
+        <added>nothing</added>
+        <changed>nothing</changed>
+        <fixed>
+ON4KST delivers messages from stations which are not yet logged in. This caused the message-processing
+engine to freeze and is now fixed.
+        </fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.26</changedVersionNumber>
+        <date>2025-05</date>
+        <description>Login to multiple channels via single sign-on / added some colour</description>
+        <added>
+1. UI: Dark mode. Switch under "Window -> use dark mode"
+2. Use of two chat categories at the same time
+3. Multi-callsign login tagging for remote stations
+73 / DO5AMF
+        </added>
+        <changed>
+- Colour handling in the application. Colours can be modified through CSS.
+        </changed>
+        <fixed>
+- Station tagging completely fixed
+        </fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.251</changedVersionNumber>
+        <date>2025-02</date>
+        <description>Bug fix for 1.25, thanks to Steve Clements!</description>
+        <added>
+- Steve found a problem when reading UDP broadcast spot information; it is now fixed.
+73 / DO5AMF
+        </added>
+        <changed></changed>
+        <fixed>- Station tagging</fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.25</changedVersionNumber>
+        <date>2025-02</date>
+        <description>Wishlist-time</description>
+        <added>
+- New configuration tab: Message handling (automatic replies, CQ QRG automatic reply)
+- Coloured lines: new private-message rows appear in red and fade through a rainbow to white over 30 seconds (thanks to Gianluca)
+73 / DO5AMF
+        </added>
+        <changed></changed>
+        <fixed>
+- Users with suffixes such as -2 and -70 are now correctly marked as worked
+        </fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.24</changedVersionNumber>
+        <date>2024-11</date>
+        <description>Wishlist-time</description>
+        <added>
+- Button to show the qrz.com profile of a selected station
+- Button to show the qrzcq.com profile of a selected station
+        </added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.23</changedVersionNumber>
+        <date>2024-10</date>
+        <description>DX cluster server is now implemented</description>
+        <added>
+- DX cluster server (thanks to OMAAO): KST4Contest now provides a DX cluster server which sends
+  reachable-station warnings to the logging client.
+        </added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.22</changedVersionNumber>
+        <date>2024-05</date>
+        <description>Improved usability and fixed AirScout button</description>
+        <added>- Variables (tnx OMAAO): MYLOCATORSHORT, MYQRGSHORT, QRZNAME</added>
+        <changed>- Message-input focus when clicking a callsign</changed>
+        <fixed>
+- Worked-station filter (thanks to Gianluca): the filter is now live
+- User-list sorting by QRB (thanks to Alessandro): changed to numeric sorting
+- AirScout Show Path button now maximises AirScout and displays the path
+        </fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.21</changedVersionNumber>
+        <date>2024-04</date>
+        <description>Increase usability</description>
+        <added></added>
+        <changed>
+- Window sizes and divider positions are now stored and restored at the next startup
+- The filters section now uses a FlowPane for lower resolutions
+        </changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.2</changedVersionNumber>
+        <date>2024-04</date>
+        <description>Increase usability</description>
+        <added>
+- Selectable bands
+- Unworkable tags for each callsign per band
+- QTF arrow on the "Show Path in AirScout" button
+        </added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.1</changedVersionNumber>
+        <date>2024-03</date>
+        <description>Increased workflow</description>
+        <added>
+- Reachable-station warning function
+- Variables FIRSTAP and SECONDAP for predefined texts
+- Marking new connected stations (bold) and away-state (brackets)
+- Activity timer since a user's last message
+        </added>
+        <changed>- QRB/QTF information in the private-message window</changed>
+        <fixed>
+- Behaviour of the message-filter radio button corrected (thanks to Gian)
+- Error when sending macros to selected stations in the private-message window fixed (thanks to Gian)
+        </fixed>
+        <removed>- boot sound</removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>1.0</changedVersionNumber>
+        <date>2024-02</date>
+        <description>First stable release</description>
+        <added>
+- Audio-notification support
+- Update-available warning
+- Changelog display
+- Known-bugs display
+- Message filters for the selected station
+- Station-list filters (show by QTF / text string; hide by QRB, QTF or Worked state)
+- 10 macros (text snippets available with Ctrl+number key)
+        </added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.9</changedVersionNumber>
+        <date>2024-02</date>
+        <description>The chat can now be disconnected without closing the application</description>
+        <added></added>
+        <changed></changed>
+        <fixed>Disconnect button, text snippets in the CQ window, "/CQ" when clicking own sent texts;
+setname "qrg" now works</fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.8</changedVersionNumber>
+        <date>2023-10</date>
+        <description>Save-settings and disconnect functions added. MYCALL highlighting fixed</description>
+        <added>Save-settings function, disconnect function</added>
+        <changed></changed>
+        <fixed>MYCALL highlighting</fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.7</changedVersionNumber>
+        <date>2023-07</date>
+        <description>Internal database for worked stations, shortcut editor and text-snippet editor</description>
+        <added>Database, shortcut editor, text-snippet editor</added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.6</changedVersionNumber>
+        <date>2023-07</date>
+        <description>Added a periodically sent beacon function</description>
+        <added>Beacon to the public channel</added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.5</changedVersionNumber>
+        <date>2023-02</date>
+        <description>AirScout interface, UDP interfaces for Worked-station data and TRX information, shortcuts</description>
+        <added>AirScout interface, packet receivers for UCXLog, N1MM and QARTest</added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.4</changedVersionNumber>
+        <date>2022-12</date>
+        <description>Worked information from a log file through a universal pattern-matching log-file interpreter</description>
+        <added>Simplelogfile</added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.3</changedVersionNumber>
+        <date>2022-10</date>
+        <description>Added a GUI; the chat had previously been text-based only</description>
+        <added>Graphical user interface</added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.2</changedVersionNumber>
+        <date>2022-10</date>
+        <description>Pattern-matching system for frequency information, frequency collection per chat member</description>
+        <added>Frequency extraction for every callsign</added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.15</changedVersionNumber>
+        <date>2022-09</date>
+        <description>Researched the chat protocol and developed the basic communication with the chat server</description>
+        <added></added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+<changeLog>
+        <changedVersionNumber>0.1</changedVersionNumber>
+        <date>2022-09</date>
+        <description>Primary architecture of the chat, message bus system for handling the message queues</description>
+        <added></added>
+        <changed></changed>
+        <fixed></fixed>
+        <removed></removed>
+    </changeLog>
+</praktiKST>
