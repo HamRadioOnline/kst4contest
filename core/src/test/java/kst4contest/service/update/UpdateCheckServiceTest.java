@@ -601,4 +601,49 @@ class UpdateCheckServiceTest {
         service.checkOnStartup(true);
         assertEquals(UpdateCheckState.UP_TO_DATE, service.result().get().state());
     }
+
+    @Test
+    void failureInsideEvaluationPublishesFailedInsteadOfStayingChecking() throws Exception {
+        FakeFeedSource source = new FakeFeedSource();
+        source.fetchResult = network(feed("1.50.0"));
+        AtomicInteger resolves = new AtomicInteger();
+        RuntimePackageTypeResolver flaky = new RuntimePackageTypeResolver(key -> {
+            if (resolves.incrementAndGet() > 1) {
+                throw new IllegalStateException("boom");
+            }
+            return PackageType.WINDOWS_MSI.feedId();
+        }, key -> null, path -> false);
+        UpdateCheckService service = new UpdateCheckService(source, build("1.50.0"), flaky,
+                Clock.fixed(NOW, ZoneOffset.UTC), dir.resolve("last-check"), direct(), () -> "amd64", () -> false);
+        UpdateCheckResult result = manual(service);
+        assertEquals(UpdateCheckState.FAILED, result.state());
+        assertEquals(UpdateError.IO, result.error().orElseThrow());
+        assertEquals(UpdateCheckState.FAILED, service.result().get().state());
+    }
+
+    @Test
+    void closeReturnsPromptlyWhileAListenerBlocks() throws Exception {
+        ManualScheduler scheduler = new ManualScheduler();
+        executors.add(scheduler);
+        FakeFeedSource source = new FakeFeedSource();
+        source.fetchResult = network(feed("1.50.0"));
+        UpdateCheckService service = service(source, "1.50.0", PackageType.WINDOWS_MSI,
+                Clock.fixed(NOW, ZoneOffset.UTC), scheduler, "amd64", false);
+        CountDownLatch inListener = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        service.result().addListener(r -> {
+            inListener.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        service.checkNow();
+        assertTrue(inListener.await(10, TimeUnit.SECONDS));
+        long start = System.nanoTime();
+        service.close();
+        assertTrue(Duration.ofNanos(System.nanoTime() - start).toSeconds() < 2, "close() must not wait for a listener");
+        release.countDown();
+    }
 }

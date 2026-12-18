@@ -64,7 +64,7 @@ public final class UpdateCheckService {
     private final MutableValue<UpdateCheckResult> result = new SimpleValue<>();
 
     private final Object lock = new Object();
-    private boolean closed;
+    private volatile boolean closed;
     private CompletableFuture<UpdateCheckResult> inFlight;
 
     public UpdateCheckService(FeedSource feedSource, BuildInfo info, RuntimePackageTypeResolver resolver,
@@ -127,7 +127,10 @@ public final class UpdateCheckService {
         };
     }
 
-    /** The latest result; {@code null} until the first check finished. Set on the executor thread. */
+    /**
+     * The latest result; {@code null} until the first check finished. Set on the executor thread;
+     * listeners run there and must not block.
+     */
     public ObservableValue<UpdateCheckResult> result() {
         return result;
     }
@@ -196,19 +199,21 @@ public final class UpdateCheckService {
             }
             FeedFetchResult fetched = obtain(manual);
             UpdateCheckResult evaluated = evaluate(fetched, manual);
-            synchronized (lock) {
-                if (closed) {
-                    return;
-                }
-                if (fetched.source() == ResultSource.NETWORK) {
-                    writeLastCheck();
-                }
-                result.set(evaluated);
+            if (closed) {
+                return;
             }
-            future.complete(evaluated);
+            if (fetched.source() == ResultSource.NETWORK) {
+                writeLastCheck();
+            }
+            if (publish(evaluated)) {
+                future.complete(evaluated);
+            }
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Update check failed unexpectedly", e);
-            future.completeExceptionally(e);
+            UpdateCheckResult failure = failed(PackageType.UNKNOWN, UpdateError.IO, manual);
+            if (publish(failure)) {
+                future.complete(failure);
+            }
         } finally {
             synchronized (lock) {
                 if (inFlight == future) {
@@ -221,15 +226,17 @@ public final class UpdateCheckService {
         }
     }
 
-    /** Publishes unless closed; returns whether the value went out. */
+    /**
+     * Publishes unless closed; returns whether the value went out. Runs outside {@code lock} so a slow
+     * listener cannot block {@link #close()}. A publish that passed the closed check just before
+     * {@code close()} may still land; none starts after {@code close()} has returned.
+     */
     private boolean publish(UpdateCheckResult value) {
-        synchronized (lock) {
-            if (closed) {
-                return false;
-            }
-            result.set(value);
-            return true;
+        if (closed) {
+            return false;
         }
+        result.set(value);
+        return true;
     }
 
     private UpdateCheckResult checkingResult() {
