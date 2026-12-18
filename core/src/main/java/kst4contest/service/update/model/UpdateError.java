@@ -16,5 +16,7 @@ public enum UpdateError {
     BUSY,
     CANCELLED,
     AUTHENTICODE,
-    IO
+    IO,
+    /** The build carries no public key for the source, so it was not asked at all. */
+    NOT_CONFIGURED
 }

@@ -111,6 +111,27 @@ public class UpdateStorage {
         }
     }
 
+    /**
+     * Removes only temp files older than one day; packages stay. For the start, before any check: which
+     * package belongs to the current offer is not known yet.
+     */
+    public void cleanUpTempFiles() {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        Instant cutoff = clock.instant().minus(TEMP_MAX_AGE);
+        try (Stream<Path> entries = Files.list(dir)) {
+            entries.filter(entry -> isTempName(entry.getFileName().toString()))
+                    .forEach(entry -> cleanUpEntry(entry, Optional.empty(), cutoff));
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not clean the update folder", e);
+        }
+    }
+
+    private static boolean isTempName(String name) {
+        return name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX);
+    }
+
     private void cleanUpEntry(Path entry, Optional<String> keep, Instant cutoff) {
         String name = entry.getFileName().toString();
         if (name.equals(LOCK_NAME) || !UpdateLimits.FILE_NAME.matcher(name).matches()
@@ -118,7 +139,7 @@ public class UpdateStorage {
             return;
         }
         try {
-            if (name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX)) {
+            if (isTempName(name)) {
                 Instant modified = Files.getLastModifiedTime(entry, LinkOption.NOFOLLOW_LINKS).toInstant();
                 if (modified.isBefore(cutoff)) {
                     Files.deleteIfExists(entry);

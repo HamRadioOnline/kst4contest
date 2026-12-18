@@ -279,6 +279,7 @@ internal fun errorText(strings: Strings, error: UpdateError): String = when (err
     UpdateError.CANCELLED -> strings.updateErrorCANCELLED
     UpdateError.AUTHENTICODE -> strings.updateErrorAUTHENTICODE
     UpdateError.IO -> strings.updateErrorIO
+    UpdateError.NOT_CONFIGURED -> strings.updateErrorNOTCONFIGURED
 }
 
 private fun megabytes(bytes: Long): String =

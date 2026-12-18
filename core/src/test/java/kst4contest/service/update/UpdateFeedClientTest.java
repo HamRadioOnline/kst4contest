@@ -55,6 +55,7 @@ class UpdateFeedClientTest {
 
     private HttpServer server;
     private final Map<String, Reply> replies = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger requests = new java.util.concurrent.atomic.AtomicInteger();
     private Path cache;
     private UpdateHttp http;
     private int port;
@@ -64,6 +65,7 @@ class UpdateFeedClientTest {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         port = server.getAddress().getPort();
         server.createContext("/", ex -> {
+            requests.incrementAndGet();
             Reply r = replies.get(ex.getRequestURI().getPath());
             if (r == null) {
                 ex.sendResponseHeaders(404, -1);
@@ -299,8 +301,21 @@ class UpdateFeedClientTest {
                 URI.create("http://127.0.0.1:" + port + FALLBACK), null, cache, Duration.ofSeconds(5));
         FeedFetchResult r = noKeys.fetch();
         assertEquals(ResultSource.NONE, r.source());
-        assertEquals(UpdateError.SIGNATURE, r.error().orElseThrow());
+        assertEquals(UpdateError.NOT_CONFIGURED, r.error().orElseThrow(),
+                "a build without keys is not a bad signature");
+        assertEquals(0, requests.get(), "a source without its key is never asked");
         assertEquals(0, fileCount());
+    }
+
+    @Test
+    void aRealAttemptsErrorBeatsAMissingKey() throws Exception {
+        UpdateFeedClient websiteWithoutKey = new UpdateFeedClient(http, URI.create("http://127.0.0.1:" + port + WEB),
+                null, URI.create("http://127.0.0.1:" + port + FALLBACK), TestSigning.releaseKey(), cache,
+                Duration.ofSeconds(5));
+        FeedFetchResult r = websiteWithoutKey.fetch();
+        assertEquals(ResultSource.NONE, r.source());
+        assertEquals(UpdateError.HTTP_STATUS, r.error().orElseThrow());
+        assertEquals(1, requests.get(), "only the fallback, which has its key, was asked");
     }
 
     @Test

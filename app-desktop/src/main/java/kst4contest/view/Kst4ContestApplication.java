@@ -2170,7 +2170,8 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 
 			java.util.concurrent.ExecutorService executor = updateExecutor;
 			if (executor != null) {
-				executor.shutdown();
+				// shutdownNow: a queued clean-up must not run after the decision to exit.
+				executor.shutdownNow();
 			}
 		} catch (RuntimeException e) {
 			LOGGER.log(Level.WARNING, "Could not stop the update work", e);
@@ -2259,39 +2260,52 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			};
 			download.progress().addListener(updateProgressListener);
 
-			updateCheckListener = result -> {
-				if (result == null) {
-					return;
-				}
-				LOGGER.log(Level.INFO, "Update check: {0} from {1}, error {2}", new Object[] {
-						result.state(), result.source(), result.error().map(Enum::name).orElse("none") });
-				cleanUpAfterCheck(result);
-				uiDispatcher.runOnUi(() -> updateWindowState.applyCheck(result));
-			};
-			chatcontroller.updateCheckResult().addListener(updateCheckListener);
-
-			if (composeMainWindowState != null) {
-				composeMainWindowState.getSurroundings().setUpdate(updateWindowState);
-				composeMainWindowState.getSurroundings().setOpenUpdateWindow(() -> {
-					showUpdateWindow();
-					return kotlin.Unit.INSTANCE;
+			/*
+			 * Compose state, so written on the event thread; this method runs on the thread
+			 * that called startRuntime.
+			 */
+			final MainWindowState mainWindowState = composeMainWindowState;
+			if (mainWindowState != null) {
+				uiDispatcher.runOnUi(() -> {
+					mainWindowState.getSurroundings().setUpdate(updateWindowState);
+					mainWindowState.getSurroundings().setOpenUpdateWindow(() -> {
+						showUpdateWindow();
+						return kotlin.Unit.INSTANCE;
+					});
 				});
 			}
 
 			/*
-			 * Clean-up first, then the check, both off this thread: the executor runs the
-			 * clean-up, and checkOnStartup only hands the check to its own thread.
+			 * Temp clean-up first, then the check, both off this thread: the executor runs the
+			 * clean-up, and checkOnStartup only hands the check to its own thread. Packages
+			 * stay here -- which one belongs to the current offer is only known after the
+			 * check, and cleanUpAfterCheck removes the others then.
 			 */
 			final boolean checkOnStart = chatcontroller.getChatPreferences().isNotify_checkForUpdatesOnStart();
 			final kst4contest.service.update.UpdateCheckService checkService = chatcontroller.updateCheckService();
 			executor.execute(() -> {
-				storage.cleanUp(Optional.empty());
+				storage.cleanUpTempFiles();
 				checkService.checkOnStartup(checkOnStart);
 			});
 		} catch (RuntimeException e) {
 			// The client must start even when the update machinery cannot be set up.
 			LOGGER.log(Level.WARNING, "Could not set up the update check", e);
 		}
+	}
+
+	/**
+	 * Bridges the check result to the update window state. Attached right after the controller
+	 * is built, before any window exists, so no check -- not even a manual one started from an
+	 * early menu click -- can publish its result unseen.
+	 */
+	private void attachUpdateCheckListener() {
+		updateCheckListener = UpdateResultBridge.attach(chatcontroller.updateCheckResult(), uiDispatcher,
+				result -> {
+					LOGGER.log(Level.INFO, "Update check: {0} from {1}, error {2}", new Object[] {
+							result.state(), result.source(), result.error().map(Enum::name).orElse("none") });
+					cleanUpAfterCheck(result);
+				},
+				updateWindowState::applyCheck);
 	}
 
 	/**
@@ -2561,6 +2575,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 				uiDispatcher);
 		setDebugFileLoggingEnabled(chatcontroller.getChatPreferences()
 				.isMessageHandling_debugModeToFileEnabled());
+		attachUpdateCheckListener();
 		layoutAutosave = new LayoutAutosave(
 				chatcontroller.getChatPreferences()::writeLayoutPreferencesToXmlFile, uiDispatcher);
 		installWindowPositionMemory(chatcontroller.getChatPreferences());

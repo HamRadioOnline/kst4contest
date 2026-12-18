@@ -99,6 +99,28 @@ class UpdateStorageTest {
     }
 
     @Test
+    void cleanUpTempFilesKeepsPackagesAndFreshTempFiles() throws Exception {
+        UpdateStorage s = storage();
+        Path pkg = Files.write(s.target("KST4Contest-1.51.0.msi"), new byte[]{1});
+        Path old = s.newTempFile();
+        Files.setLastModifiedTime(old, FileTime.from(NOW.minus(Duration.ofDays(1)).minusSeconds(60)));
+        Path young = s.newTempFile();
+        Files.setLastModifiedTime(young, FileTime.from(NOW.minus(Duration.ofHours(23))));
+
+        s.cleanUpTempFiles();
+
+        assertTrue(Files.exists(pkg), "a package of the current offer must survive the start");
+        assertFalse(Files.exists(old));
+        assertTrue(Files.exists(young), "a fresh temp file may belong to a running download");
+    }
+
+    @Test
+    void cleanUpTempFilesWithoutFolderDoesNothing() {
+        new UpdateStorage(dir.resolve("absent"), Clock.fixed(NOW, ZoneOffset.UTC)).cleanUpTempFiles();
+        assertFalse(Files.exists(dir.resolve("absent")));
+    }
+
+    @Test
     void oldTempFilesRemoved() throws Exception {
         UpdateStorage s = storage();
         Path old = s.newTempFile();

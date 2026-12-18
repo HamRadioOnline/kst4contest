@@ -55,26 +55,41 @@ public final class UpdateFeedClient implements FeedSource {
         this.connectTimeout = connectTimeout;
     }
 
+    /**
+     * Tries the website, then the GitHub fallback, then the cache. The reported error is the last real
+     * attempt's; {@link UpdateError#NOT_CONFIGURED} only when every source was skipped for a missing key.
+     */
     @Override
     public FeedFetchResult fetch() {
-        UpdateError lastError = UpdateError.NETWORK;
+        UpdateError attemptError = null;
+        boolean skipped = false;
         try {
             if (websiteUrl != null) {
                 Fetched web = tryFetch(websiteUrl, feedKey);
                 if (web.feed != null) {
                     return store(web);
                 }
-                lastError = web.error;
+                if (web.error == UpdateError.NOT_CONFIGURED) {
+                    skipped = true;
+                } else {
+                    attemptError = web.error;
+                }
             }
             Fetched fallback = tryFetch(fallbackUrl, releaseKey);
             if (fallback.feed != null) {
                 return store(fallback);
             }
-            lastError = fallback.error;
+            if (fallback.error == UpdateError.NOT_CONFIGURED) {
+                skipped = true;
+            } else {
+                attemptError = fallback.error;
+            }
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Unexpected failure while fetching the update feed", e);
-            lastError = UpdateError.IO;
+            attemptError = UpdateError.IO;
         }
+        UpdateError lastError = attemptError != null ? attemptError
+                : skipped ? UpdateError.NOT_CONFIGURED : UpdateError.NETWORK;
         FeedFetchResult cached = readCache();
         if (cached.source() == ResultSource.CACHE) {
             return new FeedFetchResult(ResultSource.CACHE, cached.feed(), lastError, cached.cacheTime());
@@ -135,7 +150,8 @@ public final class UpdateFeedClient implements FeedSource {
 
     private Fetched tryFetch(URI feedUrl, PublicKey key) {
         if (key == null) {
-            return Fetched.failure(UpdateError.SIGNATURE);
+            // No key in this build: asking the source could never succeed, so it is not asked.
+            return Fetched.failure(UpdateError.NOT_CONFIGURED);
         }
         try {
             byte[] xml = download(feedUrl, UpdateLimits.MAX_FEED_BYTES);
