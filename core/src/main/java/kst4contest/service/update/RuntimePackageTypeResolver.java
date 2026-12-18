@@ -3,6 +3,7 @@ package kst4contest.service.update;
 import kst4contest.service.update.model.PackageType;
 
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Function;
@@ -23,7 +24,7 @@ public final class RuntimePackageTypeResolver {
     private final Predicate<Path> exists;
 
     public RuntimePackageTypeResolver() {
-        this(System::getProperty, System::getenv, Files::exists);
+        this(System::getProperty, System::getenv, Files::isRegularFile);
     }
 
     public RuntimePackageTypeResolver(Function<String, String> property,
@@ -55,7 +56,12 @@ public final class RuntimePackageTypeResolver {
         if (!isSet(value)) {
             return Optional.empty();
         }
-        Path path = Path.of(value);
+        Path path;
+        try {
+            path = Path.of(value);
+        } catch (InvalidPathException e) {
+            return Optional.empty();
+        }
         return exists.test(path) ? Optional.of(path) : Optional.empty();
     }
 

@@ -81,4 +81,11 @@ class RuntimePackageTypeResolverTest {
         assertEquals(PackageType.UNKNOWN, r.resolve());
         assertFalse(r.appImagePath().isPresent());
     }
+
+    @Test
+    void invalidAppImagePathIsNoAppImage() {
+        var r = resolver(Map.of(PROP, "linux-appimage"), Map.of("APPIMAGE", "/opt/bad\0name.AppImage"), Set.of());
+        assertTrue(r.appImagePath().isEmpty());
+        assertEquals(PackageType.UNKNOWN, r.resolve());
+    }
 }
