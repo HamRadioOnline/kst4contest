@@ -288,7 +288,8 @@ nach ihnen gemergt beziehungsweise veröffentlicht wird. Das Ergebnis jeweils im
    `-PappVersion=1.49.0`): Der Hinweis in der Statusleiste erscheint bei getrennter Verbindung. Beim
    Verbinden, Online und Wiederverbinden verschwindet er, und in einem offenen Update-Fenster sind
    **Herunterladen** und **Jetzt beenden und aktualisieren** gesperrt. Nach dem Trennen kehrt der
-   Hinweis zurück. Ein bereits laufender Download wird beim Verbinden nicht abgebrochen.
+   Hinweis zurück. Ein bereits laufender Download wird beim Verbinden abgebrochen; das Fenster
+   meldet den Abbruch, und nach dem Trennen lässt sich der Download neu starten.
 
 ### Erst nach dem ersten Tag möglich (Spec „Verifikation“ Punkt 7)
 
