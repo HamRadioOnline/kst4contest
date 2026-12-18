@@ -242,6 +242,13 @@ check_keys "feed key" "official repository, feed key is an X25519 key" \
     "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture x25519feed "$RELEASE_PUB" "$X25519_PUB")"
 FORK_FEED_URL="https://example.org/feed.xml" check_keys "feed key" "fork with a website feed, feed variable is no key" \
     "$RELEASE_PEM" "someone/kst4contest" "$RELEASE_PUB" "AAAA"
+# openssl ignores bytes after the DER structure, Java's X509EncodedKeySpec does not.
+FEED_PUB_TRAILING="$( { printf '%s' "$FEED_PUB" | openssl base64 -d -A; printf '\000'; } | openssl base64 -A)"
+RELEASE_PUB_TRAILING="$( { printf '%s' "$RELEASE_PUB" | openssl base64 -d -A; printf 'xx'; } | openssl base64 -A)"
+check_keys "feed key" "official repository, feed key with a trailing byte" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture trailingfeed "$RELEASE_PUB" "$FEED_PUB_TRAILING")"
+PREVIOUS_KEY="$RELEASE_PUB" check_keys "release key" "rotation, the new release key has trailing bytes" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture trailingrotation "$RELEASE_PUB_TRAILING" "$FEED_PUB")"
 PREVIOUS_KEY="$RELEASE_PUB" check_keys "release key" "rotation, the new release key is no key" \
     "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture badrotation "AAAA" "$FEED_PUB")"
 check_keys "empty or unset" "empty signing key" \
