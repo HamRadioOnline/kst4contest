@@ -17,3 +17,32 @@ dependencies {
     // Gradle 9 no longer adds the launcher implicitly.
     testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+// Build values the running application needs (version, update repository, feed URL,
+// public keys). Written as a resource so they travel inside the JAR.
+val generatedBuildInfoDirectory = layout.buildDirectory.dir("generated/build-info")
+
+val generateBuildInfo by tasks.registering(WriteProperties::class) {
+    description = "Writes kst4contest/build-info.properties into the core JAR"
+    group = "build"
+
+    // Local copy: the provider must not capture the script-level val (configuration cache).
+    val output = generatedBuildInfoDirectory
+    destinationFile.set(output.map { it.file("kst4contest/build-info.properties") })
+
+    fun value(name: String, default: Provider<String>): Provider<String> =
+        providers.gradleProperty(name).orElse(default)
+
+    property("appVersion", value("appVersion",
+        providers.gradleProperty("composePackageVersion").map { "$it-dev" }))
+    property("updateRepository", value("updateRepository", provider { "HamRadioOnline/kst4contest" }))
+    property("updateFeedUrl", value("updateFeedUrl",
+        provider { "https://kst4contest.hamradioonline.de/kst4ContestVersionInfo.xml" }))
+    // The official keys do not exist yet; an empty key disables the matching check.
+    property("updateReleaseKey", value("updateReleaseKey", provider { "" }))
+    property("updateFeedKey", value("updateFeedKey", provider { "" }))
+}
+
+sourceSets["main"].resources.srcDir(generatedBuildInfoDirectory)
+
+tasks.named("processResources") { dependsOn(generateBuildInfo) }

@@ -20,7 +20,8 @@ public class ApplicationConstants {
     /**
      * Version shown to the user and used for semantic version comparison.
      */
-    public static final String APPLICATION_CURRENT_VERSION = "1.50.0";
+    public static final String APPLICATION_CURRENT_VERSION =
+            kst4contest.service.update.BuildInfo.current().protocolVersion();
 
     /**
      * Legacy numeric representation used only while older update feeds and
