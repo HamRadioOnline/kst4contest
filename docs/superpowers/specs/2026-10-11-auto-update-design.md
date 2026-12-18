@@ -511,7 +511,11 @@ Das geschieht nur unter der Sperre auf `.lock`; hält sie jemand (Download, Vorb
 Starts, andere Instanz), entfällt das Aufräumen bis zum nächsten Check. Auch
 `UpdateLauncher.prepare` hält die Sperre für seine ganze Dauer und meldet sonst `BUSY`; so
 tauschen auch zwei AppImage-Instanzen die Datei nie gleichzeitig. Gewartet wird auf die
-Sperre nie.
+Sperre nie. Vom Beginn der Vorbereitung bis zum Beenden (oder bis die Anwendung weiterläuft)
+entfällt das Aufräumen nach einem Check ganz, denn nach der Vorbereitung ist die Sperre wieder
+frei, das Paket aber noch zu starten. Das Beenden ist an das Angebot beim Klick gebunden: hat ein
+neuerer Check es inzwischen ersetzt (andere Version oder anderer Dateiname), läuft die Anwendung
+weiter.
 
 ---
 

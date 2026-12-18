@@ -2202,6 +2202,8 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 	private volatile kst4contest.service.update.UpdateStorage updateStorage;
 
 	private volatile kst4contest.service.update.UpdateLauncher updateLauncher;
+	/** The package an update exit is launching; guards it against a newer check. */
+	private final UpdateExitPlan updateExitPlan = new UpdateExitPlan();
 
 	/** Bridges check results to the event thread; removed in {@link #cancelUpdateWork()}. */
 	private volatile Consumer<kst4contest.service.update.model.UpdateCheckResult> updateCheckListener;
@@ -2319,7 +2321,9 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 	 * Keeps only the offered package in the updates folder once a check has an answer; runs on
 	 * the update executor, after any download that is still running. Takes the folder lock and
 	 * skips when it is held -- by a launch preparation or another instance -- instead of
-	 * deleting a file someone is using; it never waits for the lock.
+	 * deleting a file someone is using; it never waits for the lock. Skips as well while an
+	 * update exit is planned: after the preparation the lock is free again, but the package
+	 * is still to be launched.
 	 */
 	private void cleanUpAfterCheck(kst4contest.service.update.model.UpdateCheckResult result) {
 		Optional<String> keep;
@@ -2337,7 +2341,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			return;
 		}
 		try {
-			executor.execute(() -> storage.cleanUpIfIdle(keep));
+			executor.execute(() -> updateExitPlan.cleanUpUnlessPlanned(storage, keep));
 		} catch (java.util.concurrent.RejectedExecutionException e) {
 			// Shutting down: nothing to clean any more.
 		}
@@ -2444,9 +2448,14 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			return;
 		}
 		kst4contest.service.update.model.PackageType installedType = check.installedType();
+		// The package chosen at this click; the exit is bound to it.
+		String plannedVersion = check.latestVersion();
+		String plannedFileName = String.valueOf(file.getFileName());
 
 		ApplicationRuntimeLauncher.exitApplicationForUpdate(
 				() -> {
+					// From here until exit or onUpdateKeptRunning, no check clean-up deletes the package.
+					updateExitPlan.begin(plannedVersion, plannedFileName);
 					uiDispatcher.runOnUi(updateWindowState::launchPreparing);
 					return launcher.prepare(installedType, file, sha256);
 				},
@@ -2457,8 +2466,11 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 				() -> {
 					Kst4ContestApplication current = ApplicationRuntimeLauncher.getCurrent();
 					ChatController controller = current == null ? null : current.chatcontroller;
-					return updateWindowState.getActionsEnabled() && updateExitStillAllowed(this, current,
-							controller == null ? null : controller.getOn4KstConnectionState());
+					// A newer check that replaced the offer meanwhile cancels the exit as well.
+					return updateWindowState.getActionsEnabled()
+							&& updateExitPlan.stillOffered(updateWindowState.getOffer())
+							&& updateExitStillAllowed(this, current,
+									controller == null ? null : controller.getOn4KstConnectionState());
 				});
 	}
 
@@ -2482,6 +2494,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 	 * opened off the event thread, because {@code Desktop.open} may block.
 	 */
 	private void onUpdateKeptRunning(kst4contest.service.update.UpdateLaunchPlan plan) {
+		updateExitPlan.end();
 		if (plan == null) {
 			updateWindowState.launchKeptRunning(kst4contest.service.update.model.UpdateError.IO, null, null);
 			return;
