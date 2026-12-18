@@ -68,8 +68,10 @@ public final class ExternalDocuments {
      * Opens a directory in the system file manager.
      *
      * <p>Directories only: {@code Desktop.open} on a file would execute or open it with
-     * whatever is associated, which is not what a "show the folder" action means. Never
-     * throws, so it is safe to call on the event thread.</p>
+     * whatever is associated, which is not what a "show the folder" action means.</p>
+     *
+     * <p>Never throws, but may block: {@code Desktop.open} can wait on the file manager.
+     * Call it off the event thread.</p>
      *
      * @param folder the directory to show, may be null
      * @return true if the desktop accepted the request
