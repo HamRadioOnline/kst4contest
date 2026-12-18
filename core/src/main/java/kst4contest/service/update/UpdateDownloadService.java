@@ -31,6 +31,7 @@ import java.util.HexFormat;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -68,6 +69,10 @@ public final class UpdateDownloadService {
     private final Duration totalTimeout;
     private final MutableValue<DownloadProgress> progress = new SimpleValue<>(new DownloadProgress(0, 0));
     private final AtomicReference<Run> active = new AtomicReference<>();
+    /** Closes the body stream of a cancelled run; never the caller's thread, which may be the event thread. */
+    private volatile Executor streamCloser = UpdateDownloadService::closeOnOwnThread;
+    /** Runs after a package is verified, before it is published; tests cancel here. */
+    private volatile Runnable afterVerificationHook = () -> { };
 
     public UpdateDownloadService(UpdateHttp http, BuildInfo info, UpdateStorage storage,
                                  ExecutorService executor, Clock clock) {
@@ -121,14 +126,31 @@ public final class UpdateDownloadService {
         }
     }
 
+    private static void closeOnOwnThread(Runnable close) {
+        Thread thread = new Thread(close, "update-cancel");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Replaces how a cancelled run's stream is closed. Visible for tests. */
+    void setStreamCloser(Executor closer) {
+        this.streamCloser = closer;
+    }
+
+    /** Visible for tests. */
+    void setAfterVerificationHook(Runnable hook) {
+        this.afterVerificationHook = hook;
+    }
+
     /**
-     * Aborts the running download, if any: the result becomes {@link UpdateError#CANCELLED} and the temp file
-     * is deleted. Only flags the run and closes its open body stream, which does not wait for the network.
+     * Aborts the running download, if any: the result becomes {@link UpdateError#CANCELLED} -- never a success,
+     * even when the package was already verified -- and the temp file is deleted. Sets the flag at once and hands
+     * the close of the open body stream to another thread, so it never blocks the caller (the event thread).
      */
     public void cancel() {
         Run run = active.get();
         if (run != null) {
-            run.cancel();
+            run.cancel(streamCloser);
         }
     }
 
@@ -164,7 +186,9 @@ public final class UpdateDownloadService {
 
     private UpdateDownloadResult execute(UpdatePackageInfo pkg, String version, Run run) {
         try {
-            return transfer(pkg, version, run);
+            UpdateDownloadResult result = transfer(pkg, version, run);
+            // Last word before the result is published: a cancel that came in is never reported as success.
+            return run.cancelled ? UpdateDownloadResult.failure(UpdateError.CANCELLED) : result;
         } catch (Failure f) {
             return UpdateDownloadResult.failure(run.cancelled ? UpdateError.CANCELLED : f.error);
         } catch (UpdateHttpException e) {
@@ -202,6 +226,9 @@ public final class UpdateDownloadService {
             String expected = fetchExpected(version, fileName, run);
             Path target = storage.target(fileName);
             if (existingMatches(target, pkg.fileSizeBytes(), expected)) {
+                afterVerificationHook.run();
+                // Hashing a large file takes a while; a cancel meanwhile must not turn into a success.
+                run.throwIfCancelled();
                 return UpdateDownloadResult.success(target, expected);
             }
             if (storage.usableSpace() <= pkg.fileSizeBytes() + DISK_RESERVE_BYTES) {
@@ -241,6 +268,8 @@ public final class UpdateDownloadService {
             if (!actual.equals(expected)) {
                 throw new Failure(UpdateError.CHECKSUM_MISMATCH);
             }
+            afterVerificationHook.run();
+            run.throwIfCancelled();
             moveIntoPlace(temp, target);
             return UpdateDownloadResult.success(target, actual);
         } finally {
@@ -389,14 +418,20 @@ public final class UpdateDownloadService {
         volatile boolean cancelled;
         volatile InputStream stream;
 
-        void cancel() {
+        void cancel(Executor closer) {
             cancelled = true;
             InputStream current = stream;
             if (current != null) {
                 try {
-                    current.close();
-                } catch (IOException ignored) {
-                    // the blocked read fails either way
+                    closer.execute(() -> {
+                        try {
+                            current.close();
+                        } catch (IOException ignored) {
+                            // the blocked read fails either way
+                        }
+                    });
+                } catch (RuntimeException e) {
+                    // no thread for the close: the flag still ends the run at the next progress step
                 }
             }
         }

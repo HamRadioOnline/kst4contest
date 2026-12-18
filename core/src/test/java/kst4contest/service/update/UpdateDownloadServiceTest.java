@@ -412,6 +412,58 @@ class UpdateDownloadServiceTest {
     }
 
     @Test
+    void cancelOnlyFlagsAndLeavesTheStreamCloseToAnotherThread() throws Exception {
+        // cancel() is called on the event thread; closing an HTTP body stream is no business of that thread.
+        serveSums(bytes(sumsLine(hex(payload), FILE)));
+        CountDownLatch started = new CountDownLatch(1);
+        handlers.put(PKG_PATH, ex -> {
+            ex.sendResponseHeaders(200, payload.length);
+            ex.getResponseBody().write(payload, 0, 20_000);
+            ex.getResponseBody().flush();
+            started.countDown();
+            Thread.sleep(10_000);
+        });
+        UpdateDownloadService s = service();
+        List<Runnable> closes = new CopyOnWriteArrayList<>();
+        s.setStreamCloser(closes::add);
+        var future = s.download(pkg(payload.length), VERSION);
+        assertTrue(started.await(10, TimeUnit.SECONDS));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (s.progress().get().received() == 0 && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
+        Thread caller = Thread.currentThread();
+        s.cancel();
+        assertEquals(1, closes.size(), "the close is handed over, not run by the caller");
+        Thread.sleep(300);
+        assertFalse(future.isDone(), "the blocked read ends only when the handed-over close runs");
+        closes.get(0).run();
+        assertFailed(UpdateError.CANCELLED, future.get(10, TimeUnit.SECONDS));
+        assertTrue(caller.isAlive());
+    }
+
+    @Test
+    void cancelDuringHashingOfAnExistingFileIsNoSuccess() throws Exception {
+        serveGood();
+        Files.createDirectories(updates);
+        Files.write(storage.target(FILE), payload);
+        UpdateDownloadService s = service();
+        s.setAfterVerificationHook(s::cancel);
+        UpdateDownloadResult r = run(s);
+        assertFalse(r.ok());
+        assertEquals(Optional.of(UpdateError.CANCELLED), r.error());
+    }
+
+    @Test
+    void cancelAfterVerificationMovesNothingIntoPlace() throws Exception {
+        serveGood();
+        UpdateDownloadService s = service();
+        s.setAfterVerificationHook(s::cancel);
+        assertFailed(UpdateError.CANCELLED, run(s));
+        assertFalse(Files.exists(storage.target(FILE)));
+    }
+
+    @Test
     void cancelWithoutDownloadDoesNothing() throws Exception {
         serveGood();
         UpdateDownloadService s = service();
