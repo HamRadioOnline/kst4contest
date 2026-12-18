@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -179,12 +180,27 @@ public class UpdateStorage {
      * a launch preparation, another instance -- has the lock; the next check cleans up then. Never waits.
      */
     public boolean cleanUpIfIdle(Optional<String> keepFileName) {
+        return cleanUpIfIdle(keepFileName, () -> false);
+    }
+
+    /**
+     * {@link #cleanUpIfIdle(Optional)} that also skips when {@code skip} says so. {@code skip} is asked after the
+     * lock is taken, so a reason to skip that arose while this caller waited for the lock still counts: no one
+     * holding the lock can make it true and then lose the file to this clean-up.
+     *
+     * @return {@code true} only if the clean-up ran
+     */
+    public boolean cleanUpIfIdle(Optional<String> keepFileName, BooleanSupplier skip) {
         Optional<FolderLock> lock = tryLock();
         if (lock.isEmpty()) {
             LOG.fine("Update folder busy, clean-up skipped");
             return false;
         }
         try (FolderLock held = lock.get()) {
+            if (skip.getAsBoolean()) {
+                LOG.fine("Clean-up skipped on request");
+                return false;
+            }
             cleanUp(keepFileName);
             return true;
         }

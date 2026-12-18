@@ -109,6 +109,26 @@ class UpdateStorageTest {
     }
 
     @Test
+    void cleanUpIfIdleAsksTheSkipUnderTheLockAndThenDeletesNothing() throws Exception {
+        UpdateStorage s = storage();
+        Path planned = s.target("KST4Contest-1.51.0.msi");
+        Files.write(planned, new byte[]{1});
+        UpdateStorage probe = storage();
+        java.util.concurrent.atomic.AtomicBoolean askedUnderLock = new java.util.concurrent.atomic.AtomicBoolean();
+        // A launch was planned after the caller's early check but before the lock was taken.
+        assertFalse(s.cleanUpIfIdle(Optional.empty(), () -> {
+            askedUnderLock.set(probe.tryLock().isEmpty());
+            return true;
+        }));
+        assertTrue(askedUnderLock.get(), "the skip must be asked while the folder lock is held");
+        assertTrue(Files.exists(planned), "a skipped clean-up deletes nothing");
+        s.tryLock().orElseThrow().close();
+
+        assertTrue(s.cleanUpIfIdle(Optional.empty(), () -> false));
+        assertFalse(Files.exists(planned));
+    }
+
+    @Test
     void cleanUpIfIdleSkipsWhileAnotherHolderHasTheLock() throws Exception {
         UpdateStorage s = storage();
         Path other = s.target("KST4Contest-1.49.0.msi");

@@ -49,14 +49,16 @@ final class UpdateExitPlan {
     }
 
     /**
-     * Runs the clean-up after a check unless a launch is planned; returns whether it ran. A clean-up
-     * that passed this point before the plan began still needs the folder lock, which the
-     * preparation holds, so it either finishes before the preparation or skips.
+     * Runs the clean-up after a check unless a launch is planned; returns whether it ran. The plan
+     * is checked twice: early, to spare the lock, and again once the folder lock is held. The plan
+     * begins before the preparation takes that lock, so a clean-up that stalled between the two
+     * checks and got the lock only after the preparation released it still sees the plan and
+     * deletes nothing.
      */
     boolean cleanUpUnlessPlanned(UpdateStorage storage, Optional<String> keep) {
         if (isActive()) {
             return false;
         }
-        return storage.cleanUpIfIdle(keep);
+        return storage.cleanUpIfIdle(keep, this::isActive);
     }
 }
