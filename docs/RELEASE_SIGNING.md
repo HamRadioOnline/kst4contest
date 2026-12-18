@@ -167,7 +167,10 @@ fi
 # The build user reads its own output: the deploy user never reads a tree kst4c-build can change.
 runuser -u kst4c-build -- tar -C website/_site -cf - . > "$TAR"
 # Only regular files and directories: refuse symbolic links, hard links and anything else.
-if tar -tvf "$TAR" | grep -q '^[^-d]'; then
+# List first with its own status (set -e fails the deploy on a broken archive); grep without -q
+# reads all input, so under pipefail no writer is cut off by an early exit.
+LISTING="$(tar -tvf "$TAR")"
+if printf '%s\n' "$LISTING" | grep '^[^-d]' >/dev/null; then
     echo "ERROR: the website output contains a link or special file; deploy aborted" >&2
     exit 1
 fi
