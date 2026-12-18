@@ -66,8 +66,8 @@ public final class UpdateLauncher {
     private final String publisher;
     private final FileMover mover;
     private final long verifyTimeoutSeconds;
-    /** Only for the folder lock, which is shared with the download service and other instances. */
     private final Clock clock = Clock.systemUTC();
+    /** Only for the folder lock, which is shared with the download service and other instances. */
     private final UpdateStorage storage;
 
     public UpdateLauncher(ProcessStarter starter, RuntimePackageTypeResolver resolver, Path updatesDir,
