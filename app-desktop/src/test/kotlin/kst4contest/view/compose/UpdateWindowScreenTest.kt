@@ -78,4 +78,23 @@ class UpdateWindowScreenTest {
         waitForIdle()
         onNodeWithText("KST4Contest is up to date.").assertExists()
     }
+    @Test
+    fun aManualCheckDoesNotHideTheOfferedDownload() = runComposeUiTest {
+        val state = UpdateWindowState()
+        state.applyCheck(result(UpdateCheckState.UPDATE_AVAILABLE))
+
+        setContent {
+            Kst4ContestTheme(darkMode = false, baseFontSizeSp = 12f) {
+                UpdateContent(state, "1.50.0", RecordingActions()) {}
+            }
+        }
+        state.applyCheck(result(UpdateCheckState.CHECKING))
+        waitForIdle()
+        onNodeWithText("Checking for updates...").assertExists()
+        onNodeWithText("Download").assertExists()
+
+        state.applyCheck(result(UpdateCheckState.FAILED))
+        waitForIdle()
+        onNodeWithText("Download").assertExists()
+    }
 }

@@ -533,7 +533,9 @@ Sperre nie.
   „Always on top“. `UpdateWindowState` wird reaktiv (Compose-State, aktualisiert über
   `UiDispatcher`), vergleicht nicht mehr selbst und liest nur `UpdateCheckResult` und
   den Download-Zustand. Ist das Fenster schon offen, aktualisiert ein neuer Check den
-  Inhalt statt es nur nach vorn zu holen.
+  Inhalt statt es nur nach vorn zu holen. Ein laufender oder gescheiterter Check ersetzt dabei
+  nur die Statuszeile: Das letzte gültige Angebot samt Download bleibt sichtbar und nutzbar,
+  und ein fertiger Download wird gegen dieses Angebot (Version und Dateiname) geprüft.
 - Inhalt: Änderungen, Paketname, Größe, „Herunterladen“, Fortschritt mit „Abbrechen“,
   Prüfstatus, danach „Jetzt beenden und aktualisieren“ oder „Später“, außerdem „Für
   diese Sitzung ausblenden“. Während `isConnectionAttemptActive()` sind Herunterladen

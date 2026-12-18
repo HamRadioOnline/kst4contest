@@ -124,6 +124,7 @@ internal fun UpdateContent(
             modifier = Modifier.padding(10.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(Density.FIELD_GAP),
         ) {
+            val offer = state.offer
             when (check?.state()) {
                 null, UpdateCheckState.CHECKING -> Text(strings.updateChecking)
                 UpdateCheckState.UP_TO_DATE -> Text(strings.updateUpToDate)
@@ -131,8 +132,11 @@ internal fun UpdateContent(
                     Text(strings.updateCheckFailed)
                     check.error().orElse(null)?.let { Text(errorText(strings, it)) }
                 }
-                UpdateCheckState.UPDATE_AVAILABLE, UpdateCheckState.HINT_ONLY ->
-                    AvailableContent(state, check, installedVersion, actions)
+                UpdateCheckState.UPDATE_AVAILABLE, UpdateCheckState.HINT_ONLY -> Unit
+            }
+            // A running or failed check keeps the last offer and its download on screen.
+            if (offer != null && check?.state() != UpdateCheckState.UP_TO_DATE) {
+                AvailableContent(state, offer, installedVersion, actions)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(Density.BUTTON_GAP)) {

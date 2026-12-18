@@ -44,6 +44,15 @@ class UpdateWindowState {
     var check: UpdateCheckResult? by mutableStateOf(null)
         private set
 
+    /**
+     * The last result that says what is on offer ([UpdateCheckState.UPDATE_AVAILABLE] or
+     * [UpdateCheckState.HINT_ONLY]); null before one and after [UpdateCheckState.UP_TO_DATE].
+     * A running ([UpdateCheckState.CHECKING]) or failed check leaves it as it is, so neither
+     * hides the offered package nor a ready download. Download and launch act on this.
+     */
+    var offer: UpdateCheckResult? by mutableStateOf(null)
+        private set
+
     var download: DownloadUiState by mutableStateOf(DownloadUiState.IDLE)
         private set
 
@@ -82,8 +91,9 @@ class UpdateWindowState {
     var downloadedSha256: String? by mutableStateOf(null)
         private set
 
-    /** The file name the current download belongs to, to notice a different offer. */
+    /** The file name and version the current download belongs to, to notice a different offer. */
     private var downloadFileName: String? = null
+    private var downloadVersion: String? = null
 
     /** Download and update are locked while the chat connection is busy (contest rule). */
     val actionsEnabled: Boolean
@@ -100,10 +110,14 @@ class UpdateWindowState {
      */
     fun applyCheck(result: UpdateCheckResult) {
         check = result
-        if (!isOffer(result) || download == DownloadUiState.DOWNLOADING) {
+        if (!isOffer(result)) {
             return
         }
-        if (offeredFileName() != downloadFileName) {
+        offer = if (result.state() == UpdateCheckState.UP_TO_DATE) null else result
+        if (download == DownloadUiState.DOWNLOADING) {
+            return
+        }
+        if (offeredFileName() != downloadFileName || offeredVersion() != downloadVersion) {
             resetDownload()
         }
     }
@@ -125,7 +139,8 @@ class UpdateWindowState {
 
     fun downloadStarted() {
         download = DownloadUiState.DOWNLOADING
-        downloadFileName = check?.selectedPackage()?.map { it.fileName() }?.orElse(null)
+        downloadFileName = offeredFileName()
+        downloadVersion = offeredVersion()
         progress = null
         error = null
         launchNotice = null
@@ -142,14 +157,14 @@ class UpdateWindowState {
     }
 
     /**
-     * Takes the outcome of the download. When the offer changed while it ran, the result
-     * belongs to a package nobody offers any more and is dropped; the clean-up after that
-     * check removes the file.
+     * Takes the outcome of the download. It is matched against the last valid [offer], by
+     * version and file name, not against the current check status: when the offer changed
+     * while it ran, the result belongs to a package nobody offers any more and is dropped;
+     * the clean-up after that check removes the file.
      */
     fun downloadFinished(result: UpdateDownloadResult) {
-        val current = check
         val finishedName = result.file().map { it.fileName?.toString() }.orElse(null) ?: downloadFileName
-        if (current != null && isOffer(current) && finishedName != offeredFileName()) {
+        if (finishedName != offeredFileName() || downloadVersion != offeredVersion()) {
             resetDownload()
             return
         }
@@ -191,7 +206,7 @@ class UpdateWindowState {
         launchFileName = newFileName
         launchNotice = if (folder == null) {
             null
-        } else if (check?.installedType() == PackageType.LINUX_APPIMAGE) {
+        } else if ((offer ?: check)?.installedType() == PackageType.LINUX_APPIMAGE) {
             // Only the manual plan keeps the new file in the folder; a failed swap does not.
             if (problem == null && newFileName != null) UpdateLaunchNotice.APPIMAGE_MANUAL else null
         } else {
@@ -199,22 +214,28 @@ class UpdateWindowState {
         }
     }
 
-    /** Whether a result says what is on offer: not a running check, not a failed one. */
+    /** Whether a result says what is on offer, or that nothing is: not a running check, not a failed one. */
     private fun isOffer(result: UpdateCheckResult): Boolean =
         result.state() != UpdateCheckState.CHECKING && result.state() != UpdateCheckState.FAILED
 
-    private fun offeredFileName(): String? = check?.selectedPackage()?.map { it.fileName() }?.orElse(null)
+    private fun offeredFileName(): String? = offer?.selectedPackage()?.map { it.fileName() }?.orElse(null)
+
+    private fun offeredVersion(): String? = offer?.latestVersion()
 
     /** The change log of the offered release, one section per version. */
     val changeLog: List<UpdateSection>
-        get() = sectionsOf(check?.information()?.changeLog)
+        get() = sectionsOf((offer ?: check)?.information()?.changeLog)
 
     val knownBugs: List<UpdateSection>
-        get() = sectionsOf(check?.information()?.bugList)
+        get() = sectionsOf((offer ?: check)?.information()?.bugList)
 
     private fun resetDownload() {
         download = DownloadUiState.IDLE
         downloadFileName = null
+        downloadVersion = null
+        launchNotice = null
+        launchFolder = null
+        launchFileName = null
         progress = null
         error = null
         downloadedFile = null

@@ -321,4 +321,68 @@ class UpdateWindowStateTest {
         state.connectionChanged(true) { cancels++ }
         assertEquals(1, cancels, "nothing to cancel without a running download")
     }
+    @Test
+    fun aRunningOrFailedCheckKeepsTheLastOffer() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.downloadFinished(ready())
+
+        state.applyCheck(result(UpdateCheckState.CHECKING, version = ""))
+        assertEquals(UpdateCheckState.CHECKING, state.check?.state())
+        assertEquals(msi, state.offer?.selectedPackage()?.orElse(null))
+        assertEquals(DownloadUiState.READY, state.download)
+
+        state.applyCheck(result(UpdateCheckState.FAILED, error = UpdateError.NETWORK))
+        assertEquals(UpdateCheckState.FAILED, state.check?.state())
+        assertEquals(msi, state.offer?.selectedPackage()?.orElse(null))
+        assertEquals(DownloadUiState.READY, state.download)
+
+        state.applyCheck(result(UpdateCheckState.UP_TO_DATE))
+        assertNull(state.offer)
+        assertEquals(DownloadUiState.IDLE, state.download)
+    }
+
+    @Test
+    fun aFinishedDownloadMustMatchVersionAndFileOfTheOffer() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        // Same file name, other version: a re-published release must not inherit the old file.
+        state.applyCheck(result(UpdateCheckState.UPDATE_AVAILABLE, msi, version = "1.51.1"))
+
+        state.downloadFinished(ready())
+
+        assertEquals(DownloadUiState.IDLE, state.download)
+        assertNull(state.downloadedFile)
+    }
+
+    @Test
+    fun aFinishedDownloadDuringAFailedCheckIsMatchedAgainstTheLastOffer() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.applyCheck(result(UpdateCheckState.UPDATE_AVAILABLE, newer, version = "1.52.0"))
+        state.applyCheck(result(UpdateCheckState.FAILED, error = UpdateError.NETWORK))
+
+        state.downloadFinished(ready())
+
+        assertEquals(DownloadUiState.IDLE, state.download, "the last offer is 1.52.0, not the finished 1.51.0")
+    }
+
+    @Test
+    fun droppingADownloadAlsoDropsTheLaunchNotice() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.downloadFinished(ready())
+        state.launchKeptRunning(UpdateError.AUTHENTICODE, Path.of("updates"), "x.msi")
+        assertEquals(UpdateLaunchNotice.MSI_MANUAL, state.launchNotice)
+
+        state.applyCheck(result(UpdateCheckState.UPDATE_AVAILABLE, newer, version = "1.52.0"))
+
+        assertNull(state.launchNotice)
+        assertNull(state.launchFolder)
+        assertNull(state.launchFileName)
+    }
 }

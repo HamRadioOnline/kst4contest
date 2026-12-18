@@ -2409,7 +2409,8 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 	 */
 	private void startUpdateDownload() {
 		kst4contest.service.update.UpdateDownloadService service = updateDownloadService;
-		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getCheck();
+		// The last valid offer: a running or failed manual check does not withdraw it.
+		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getOffer();
 		if (service == null || check == null || !updateWindowState.getActionsEnabled()
 				|| check.state() != kst4contest.service.update.model.UpdateCheckState.UPDATE_AVAILABLE) {
 			return;
@@ -2433,7 +2434,8 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 	 * which prepares off the event thread and either exits or calls back here.
 	 */
 	private void startUpdateExit() {
-		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getCheck();
+		// The last valid offer: a running or failed manual check does not withdraw it.
+		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getOffer();
 		Path file = updateWindowState.getDownloadedFile();
 		String sha256 = updateWindowState.getDownloadedSha256();
 		kst4contest.service.update.UpdateLauncher launcher = updateLauncher;
@@ -2499,7 +2501,8 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 
 	/** Opens the release page of the offered version in the browser. */
 	private void openUpdateReleasePage() {
-		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getCheck();
+		// The last valid offer: a running or failed manual check does not withdraw it.
+		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getOffer();
 		if (check == null || check.information() == null) {
 			return;
 		}
