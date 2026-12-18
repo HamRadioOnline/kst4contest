@@ -267,7 +267,6 @@ internal fun errorText(strings: Strings, error: UpdateError): String = when (err
     UpdateError.NETWORK -> strings.updateErrorNETWORK
     UpdateError.HTTP_STATUS -> strings.updateErrorHTTPSTATUS
     UpdateError.TOO_LARGE -> strings.updateErrorTOOLARGE
-    UpdateError.STALLED -> strings.updateErrorSTALLED
     UpdateError.TIMEOUT -> strings.updateErrorTIMEOUT
     UpdateError.POLICY -> strings.updateErrorPOLICY
     UpdateError.SIGNATURE -> strings.updateErrorSIGNATURE

@@ -5,7 +5,6 @@ public enum UpdateError {
     NETWORK,
     HTTP_STATUS,
     TOO_LARGE,
-    STALLED,
     TIMEOUT,
     POLICY,
     SIGNATURE,
