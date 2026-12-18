@@ -399,6 +399,10 @@ class UpdateLauncherTest {
         assertEquals(exit, script.lastIndexOf("exit $"), "no other exit statement");
         assertTrue(script.indexOf("Write-HelperLog", finish) < exit, "Finish logs before exiting");
         assertTrue(script.contains("Finish 4"));
+        int nullCheck = script.indexOf("if ($null -eq $p.ExitCode)");
+        assertTrue(nullCheck > msi, "null check after the installer start");
+        assertTrue(nullCheck < script.indexOf("Finish $p.ExitCode"), "null check before the final Finish");
+        assertTrue(script.contains("Finish 5"));
         assertTrue(script.contains("$_.Exception.Message"));
     }
 

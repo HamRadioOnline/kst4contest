@@ -33,6 +33,9 @@ try {
     }
 
     $p = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList '/i', "`"$env:KST4C_UPDATE_FILE`"", '/qb', '/norestart', '/l*v', "`"$env:KST4C_UPDATE_LOG`"" -Wait -PassThru
+    if ($null -eq $p.ExitCode) {
+        Finish 5 'installer exit code unavailable'
+    }
     Finish $p.ExitCode ('installer finished with code {0}' -f $p.ExitCode)
 } catch {
     Finish 1 ('unexpected error: ' + $_.Exception.Message)
