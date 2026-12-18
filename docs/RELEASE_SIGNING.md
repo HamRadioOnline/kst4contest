@@ -91,8 +91,10 @@ Umgebungsvariable `ED25519_SIGNING_KEY` an diesen Schritten übergeben, nie als 
   `packaging/release/check-release-keys.sh` leitet aus dem Secret den öffentlichen Schlüssel ab
   und vergleicht ihn mit dem Release-Schlüssel, den der Build tragen wird (Standardwert aus
   `core/build.gradle.kts`, im Fork die Variable `UPDATE_RELEASE_KEY`). Abbruch, wenn dieser leer
-  ist oder nicht passt, und ebenso, wenn der Feed-Schlüssel des Builds leer ist, obwohl der Build
-  einen Website-Feed hat (offiziell immer, im Fork nur mit `UPDATE_FEED_URL`). Ins Log kommen nur
+  ist, kein öffentlicher Ed25519-Schlüssel ist oder nicht passt, und ebenso, wenn der
+  Feed-Schlüssel des Builds leer ist, obwohl der Build einen Website-Feed hat (offiziell immer,
+  im Fork nur mit `UPDATE_FEED_URL`), oder wenn ein gesetzter Feed-Schlüssel kein öffentlicher
+  Ed25519-Schlüssel ist (Base64 der X.509-Form, wie `BuildInfo` ihn liest). Ins Log kommen nur
   öffentliche Schlüssel.
 - **Beta-Tag und manueller Lauf ohne das Secret:** Warnung; die Prüfsummen bleiben unsigniert,
   und das Release ist nicht automatisch ladbar.

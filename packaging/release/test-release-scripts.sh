@@ -232,6 +232,18 @@ PREVIOUS_KEY="$FEED_PUB" check_keys "not the public half" "rotation, signing key
     "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture rotation "$FEED_PUB" "$FEED_PUB")"
 PREVIOUS_KEY="$RELEASE_PUB" check_keys "no release key" "rotation does not excuse an empty release key" \
     "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture norelease "" "$FEED_PUB")"
+# Both public keys must parse as Ed25519 public keys, not only be non-empty (H7).
+X25519_PUB="$(openssl genpkey -algorithm X25519 2>/dev/null | openssl pkey -pubout -outform DER 2>/dev/null | openssl base64 -A)"
+check_keys "feed key" "official repository, feed key is no key at all" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture badfeed "$RELEASE_PUB" "not-a-key")"
+check_keys "feed key" "official repository, feed key is Base64 but no key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture shortfeed "$RELEASE_PUB" "AAAA")"
+check_keys "feed key" "official repository, feed key is an X25519 key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture x25519feed "$RELEASE_PUB" "$X25519_PUB")"
+FORK_FEED_URL="https://example.org/feed.xml" check_keys "feed key" "fork with a website feed, feed variable is no key" \
+    "$RELEASE_PEM" "someone/kst4contest" "$RELEASE_PUB" "AAAA"
+PREVIOUS_KEY="$RELEASE_PUB" check_keys "release key" "rotation, the new release key is no key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture badrotation "AAAA" "$FEED_PUB")"
 check_keys "empty or unset" "empty signing key" \
     "" "$official" "" "" "$(gradle_fixture match "$RELEASE_PUB" "$FEED_PUB")"
 check_keys "not a readable private key" "signing key that is no private key" \

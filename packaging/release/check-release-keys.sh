@@ -12,8 +12,10 @@
 #
 # Fails when
 #   - ED25519_SIGNING_KEY is empty or not an Ed25519 private key,
-#   - the effective release key is empty or is not the public half of
-#     ED25519_SIGNING_KEY (clients could never verify SHA256SUMS.txt),
+#   - the effective release key is empty, is no Ed25519 public key, or is not the
+#     public half of ED25519_SIGNING_KEY (clients could never verify SHA256SUMS.txt),
+#   - the effective feed key is set but is no Ed25519 public key (Base64 of the X.509
+#     SubjectPublicKeyInfo, the form BuildInfo reads; clients would ignore it),
 #   - the effective feed key is empty while the build has a website feed (clients
 #     would not ask it). The official build always has one; a fork without
 #     FORK_UPDATE_FEED_URL uses the GitHub fallback feed only and needs no feed key.
@@ -84,12 +86,26 @@ openssl pkey -in "$WORK/key.pem" -pubout -outform DER -out "$WORK/pub.der" 2>/de
     || fail "cannot derive the public key from the release signing key"
 derived="$(openssl base64 -A -in "$WORK/pub.der")"
 
+# Fails unless $2 is Base64 of a DER Ed25519 public key (X.509 SubjectPublicKeyInfo).
+check_public_key() {
+    local what="$1" value="$2" type
+    printf '%s' "$value" | openssl base64 -d -A -out "$WORK/check.der" 2>/dev/null \
+        || fail "the $what ($origin) is not an Ed25519 public key"
+    type="$(openssl pkey -pubin -inform DER -in "$WORK/check.der" -noout -text 2>/dev/null | head -n 1)" \
+        || fail "the $what ($origin) is not an Ed25519 public key"
+    [[ $type == ED25519* ]] || fail "the $what ($origin) is not an Ed25519 public key"
+}
+
 echo "Public key of the release signing key: $derived"
 echo "Release key the build carries ($origin): ${release_key:-<empty>}"
 echo "Feed key the build carries ($origin): ${feed_key:-<empty>}"
 
 [[ -n $release_key ]] \
     || fail "the build carries no release key ($origin); clients could not verify SHA256SUMS.txt"
+check_public_key "release key the build carries" "$release_key"
+if [[ -n $feed_key ]]; then
+    check_public_key "feed key the build carries" "$feed_key"
+fi
 previous_key="${PREVIOUS_UPDATE_RELEASE_KEY:-}"
 if [[ $release_key != "$derived" ]]; then
     [[ -n $previous_key && $previous_key == "$derived" ]] \
