@@ -5,14 +5,17 @@ import kst4contest.service.update.model.UpdateError;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Clock;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.logging.Level;
@@ -63,6 +66,8 @@ public final class UpdateLauncher {
     private final String publisher;
     private final FileMover mover;
     private final long verifyTimeoutSeconds;
+    /** Only for the folder lock, which is shared with the download service and other instances. */
+    private final UpdateStorage storage;
 
     public UpdateLauncher(ProcessStarter starter, RuntimePackageTypeResolver resolver, Path updatesDir,
                           Function<String, String> env, long ownPid) {
@@ -76,6 +81,7 @@ public final class UpdateLauncher {
         this.starter = starter;
         this.resolver = resolver;
         this.updatesDir = updatesDir.toAbsolutePath().normalize();
+        this.storage = new UpdateStorage(this.updatesDir, Clock.systemUTC());
         this.env = env;
         this.ownPid = ownPid;
         this.publisher = publisher;
@@ -84,7 +90,10 @@ public final class UpdateLauncher {
     }
 
     /**
-     * Re-checks the file and does everything that must happen before shutdown.
+     * Re-checks the file and does everything that must happen before shutdown. Holds the lock of the updates
+     * folder while it runs, so no clean-up, download or second instance touches the file -- or swaps the
+     * AppImage -- meanwhile; when the folder is busy the plan fails with {@link UpdateError#BUSY}. Never waits
+     * for the lock.
      *
      * @param type           the installed package type
      * @param file           the downloaded file; ignored for types that only show a hint. It must sit directly in
@@ -96,6 +105,18 @@ public final class UpdateLauncher {
         if (!type.allowsDownload()) {
             return UpdateLaunchPlan.hintOnly();
         }
+        Optional<FileLock> lock = storage.tryLock();
+        if (lock.isEmpty()) {
+            return UpdateLaunchPlan.failed(UpdateError.BUSY, null);
+        }
+        try {
+            return prepareLocked(type, file, expectedSha256);
+        } finally {
+            UpdateStorage.release(lock.get());
+        }
+    }
+
+    private UpdateLaunchPlan prepareLocked(PackageType type, Path file, String expectedSha256) {
         Path abs = file.toAbsolutePath().normalize();
         if (!insideUpdatesDir(abs) || abs.getFileName() == null
                 || !UpdateDownloadPolicy.isValidFileName(abs.getFileName().toString(), type.feedPackage())) {

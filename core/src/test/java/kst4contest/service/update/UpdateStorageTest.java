@@ -68,6 +68,26 @@ class UpdateStorageTest {
     }
 
     @Test
+    void cleanUpIfIdleSkipsWhileAnotherHolderHasTheLock() throws Exception {
+        UpdateStorage s = storage();
+        Path other = s.target("KST4Contest-1.49.0.msi");
+        Files.write(other, new byte[]{2});
+        // Another instance (or the launch preparation) holds the folder.
+        FileLock held = storage().tryLock().orElseThrow();
+        try {
+            assertFalse(s.cleanUpIfIdle(Optional.empty()));
+            assertTrue(Files.exists(other), "nothing is removed under someone else's lock");
+        } finally {
+            held.acquiredBy().close();
+        }
+        assertTrue(s.cleanUpIfIdle(Optional.empty()));
+        assertFalse(Files.exists(other));
+        // The clean-up released its lock again.
+        FileLock after = s.tryLock().orElseThrow();
+        after.acquiredBy().close();
+    }
+
+    @Test
     void cleanUpWithoutKeepRemovesAllPackages() throws Exception {
         UpdateStorage s = storage();
         Path p = s.target("a.msi");

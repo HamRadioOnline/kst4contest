@@ -280,6 +280,47 @@ class UpdateLauncherTest {
     }
 
     @Test
+    void preparationIsBusyWhileTheUpdatesFolderIsLocked() throws Exception {
+        Path dmg = download("a.dmg", "dmg");
+        UpdateStorage other = new UpdateStorage(updates, java.time.Clock.systemUTC());
+        java.nio.channels.FileLock held = other.tryLock().orElseThrow();
+        try {
+            UpdateLaunchPlan plan = launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, dmg, sha(dmg));
+            assertFalse(plan.ok());
+            assertEquals(UpdateError.BUSY, plan.error().orElseThrow());
+        } finally {
+            held.acquiredBy().close();
+        }
+        assertTrue(launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, dmg, sha(dmg)).ok());
+        // The preparation released the folder again.
+        java.nio.channels.FileLock after = other.tryLock().orElseThrow();
+        after.acquiredBy().close();
+    }
+
+    @Test
+    void appImageSwapHoldsTheFolderLock() throws Exception {
+        Path dir = Files.createDirectory(tmp.resolve("apps-locked"));
+        Path installed = dir.resolve("KST4Contest.AppImage");
+        Files.writeString(installed, "old-bytes");
+        Path download = download("n.AppImage", "new");
+        UpdateStorage other = new UpdateStorage(updates, java.time.Clock.systemUTC());
+        List<Boolean> lockedDuringMove = new ArrayList<>();
+        UpdateLauncher.FileMover probe = (from, to) -> {
+            java.util.Optional<java.nio.channels.FileLock> l = other.tryLock();
+            lockedDuringMove.add(l.isEmpty());
+            if (l.isPresent()) {
+                l.get().acquiredBy().close();
+            }
+            Files.move(from, to);
+        };
+        UpdateLaunchPlan plan = launcher(PUBLISHER, installed, Map.of(), probe)
+                .prepare(PackageType.LINUX_APPIMAGE, download, sha(download));
+        assertTrue(plan.ok());
+        assertFalse(lockedDuringMove.isEmpty());
+        assertTrue(lockedDuringMove.stream().allMatch(b -> b), "a second instance cannot swap meanwhile");
+    }
+
+    @Test
     void symbolicLinkIsRejected() throws Exception {
         Path real = download("real.dmg", "x");
         Path link = updates.resolve("link.dmg");

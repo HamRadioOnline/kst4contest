@@ -112,6 +112,33 @@ public class UpdateStorage {
     }
 
     /**
+     * {@link #cleanUp} under the folder lock. Skips and returns {@code false} when another holder -- a download,
+     * a launch preparation, another instance -- has the lock; the next check cleans up then. Never waits.
+     */
+    public boolean cleanUpIfIdle(Optional<String> keepFileName) {
+        Optional<FileLock> lock = tryLock();
+        if (lock.isEmpty()) {
+            LOG.fine("Update folder busy, clean-up skipped");
+            return false;
+        }
+        try {
+            cleanUp(keepFileName);
+            return true;
+        } finally {
+            release(lock.get());
+        }
+    }
+
+    /** Releases a lock from {@link #tryLock()} by closing its channel; never throws. */
+    static void release(FileLock lock) {
+        try {
+            lock.acquiredBy().close();
+        } catch (IOException e) {
+            LOG.log(Level.FINE, "Could not release the update folder lock", e);
+        }
+    }
+
+    /**
      * Removes only temp files older than one day; packages stay. For the start, before any check: which
      * package belongs to the current offer is not known yet.
      */

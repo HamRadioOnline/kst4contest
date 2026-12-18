@@ -2310,7 +2310,9 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 
 	/**
 	 * Keeps only the offered package in the updates folder once a check has an answer; runs on
-	 * the update executor, after any download that is still running.
+	 * the update executor, after any download that is still running. Takes the folder lock and
+	 * skips when it is held -- by a launch preparation or another instance -- instead of
+	 * deleting a file someone is using; it never waits for the lock.
 	 */
 	private void cleanUpAfterCheck(kst4contest.service.update.model.UpdateCheckResult result) {
 		Optional<String> keep;
@@ -2328,7 +2330,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			return;
 		}
 		try {
-			executor.execute(() -> storage.cleanUp(keep));
+			executor.execute(() -> storage.cleanUpIfIdle(keep));
 		} catch (java.util.concurrent.RejectedExecutionException e) {
 			// Shutting down: nothing to clean any more.
 		}
