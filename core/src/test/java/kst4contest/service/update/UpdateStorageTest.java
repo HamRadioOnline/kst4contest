@@ -3,7 +3,6 @@ package kst4contest.service.update;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -36,16 +35,47 @@ class UpdateStorageTest {
     void secondLockFails() throws Exception {
         UpdateStorage a = storage();
         UpdateStorage b = storage();
-        Optional<FileLock> first = a.tryLock();
+        Optional<UpdateStorage.FolderLock> first = a.tryLock();
         assertTrue(first.isPresent());
         try {
             assertTrue(b.tryLock().isEmpty());
         } finally {
-            first.get().acquiredBy().close();
+            first.get().close();
         }
-        Optional<FileLock> again = b.tryLock();
+        Optional<UpdateStorage.FolderLock> again = b.tryLock();
         assertTrue(again.isPresent());
-        again.get().acquiredBy().close();
+        again.get().close();
+    }
+
+    /** What a second process sees when it tries the lock of {@code updates}. */
+    private String probeFromAnotherProcess(Path updates) throws Exception {
+        String javaBin = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Process probe = new ProcessBuilder(javaBin, "-cp", System.getProperty("java.class.path"),
+                LockProbe.class.getName(), updates.toString()).redirectErrorStream(true).start();
+        assertTrue(probe.waitFor(60, java.util.concurrent.TimeUnit.SECONDS), "probe did not finish");
+        String out = new String(probe.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(0, probe.exitValue(), out);
+        return out.trim();
+    }
+
+    @Test
+    void aLosingCallerInTheSameJvmDoesNotReleaseTheWinnersLock() throws Exception {
+        UpdateStorage winner = storage();
+        UpdateStorage loser = storage();
+        UpdateStorage.FolderLock held = winner.tryLock().orElseThrow();
+        try {
+            assertEquals("held", probeFromAnotherProcess(dir.resolve("updates")));
+            // POSIX record locks belong to the process: closing any channel on the file would drop it.
+            assertTrue(loser.tryLock().isEmpty());
+            assertTrue(winner.tryLock().isEmpty(), "not re-entrant either");
+            assertEquals("held", probeFromAnotherProcess(dir.resolve("updates")),
+                    "the losers must not have released the winner's lock");
+        } finally {
+            held.close();
+        }
+        assertEquals("free", probeFromAnotherProcess(dir.resolve("updates")));
+        held.close(); // idempotent
+        loser.tryLock().orElseThrow().close();
     }
 
     @Test
@@ -56,8 +86,7 @@ class UpdateStorageTest {
         Files.write(keep, new byte[]{1});
         Files.write(other, new byte[]{2});
         Path freshTemp = s.newTempFile();
-        FileLock lock = s.tryLock().orElseThrow();
-        lock.acquiredBy().close();
+        s.tryLock().orElseThrow().close();
 
         s.cleanUp(Optional.of("KST4Contest-1.50.0.msi"));
 
@@ -73,18 +102,17 @@ class UpdateStorageTest {
         Path other = s.target("KST4Contest-1.49.0.msi");
         Files.write(other, new byte[]{2});
         // Another instance (or the launch preparation) holds the folder.
-        FileLock held = storage().tryLock().orElseThrow();
+        UpdateStorage.FolderLock held = storage().tryLock().orElseThrow();
         try {
             assertFalse(s.cleanUpIfIdle(Optional.empty()));
             assertTrue(Files.exists(other), "nothing is removed under someone else's lock");
         } finally {
-            held.acquiredBy().close();
+            held.close();
         }
         assertTrue(s.cleanUpIfIdle(Optional.empty()));
         assertFalse(Files.exists(other));
         // The clean-up released its lock again.
-        FileLock after = s.tryLock().orElseThrow();
-        after.acquiredBy().close();
+        s.tryLock().orElseThrow().close();
     }
 
     @Test

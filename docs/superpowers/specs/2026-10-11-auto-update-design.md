@@ -458,7 +458,10 @@ wird streng gelesen: Jede nicht leere Zeile muss die Form `<sha256>  <dateiname>
 **Ablauf.**
 
 1. Sperre auf `~/.praktiKST/updates/.lock` (`FileChannel.tryLock`); läuft bereits ein
-   Download (andere Instanz, Doppelklick), wird kein zweiter gestartet.
+   Download (andere Instanz, Doppelklick), wird kein zweiter gestartet. Innerhalb einer JVM
+   schützt zusätzlich ein Merker je Sperrdatei, der vor dem Öffnen eines Kanals genommen wird:
+   POSIX-Sperren gehören dem Prozess, und ein unterlegener zweiter Aufrufer, der einen eigenen
+   Kanal öffnete und wieder schlösse, gäbe die Sperre des ersten frei.
 2. Liegt `<fileName>` bereits als reguläre Datei (kein symbolischer Link) mit passender
    Größe und Prüfsumme vor, entfällt nur die Paketanfrage. `SHA256SUMS.txt` und
    `SHA256SUMS.txt.sig` werden trotzdem geladen und geprüft, denn die erwartete

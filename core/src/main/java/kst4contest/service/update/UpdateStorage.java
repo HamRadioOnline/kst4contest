@@ -14,6 +14,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -40,26 +42,69 @@ public class UpdateStorage {
     }
 
     /**
-     * Takes the exclusive lock on {@code .lock}. Empty when another instance, or another holder in this JVM,
-     * has it. The caller releases it by closing {@code lock.acquiredBy()}, which also closes the file.
+     * One flag per lock file and JVM, taken before any channel is opened. POSIX record locks belong to the
+     * process, and closing any channel on the file releases them: a second caller in this JVM that opened its
+     * own channel, failed to lock and closed it again would silently drop the first caller's lock. A flag, not
+     * a {@code ReentrantLock}, because it is neither re-entrant nor bound to the taking thread.
      */
-    public Optional<FileLock> tryLock() {
-        FileChannel channel = null;
+    private static final ConcurrentHashMap<Path, AtomicBoolean> JVM_HOLDERS = new ConcurrentHashMap<>();
+
+    /** The held lock of the update folder; {@link #close()} releases it and is idempotent. */
+    public static final class FolderLock implements AutoCloseable {
+        private final FileChannel channel;
+        private final AtomicBoolean jvmFlag;
+        private boolean closed;
+
+        private FolderLock(FileChannel channel, AtomicBoolean jvmFlag) {
+            this.channel = channel;
+            this.jvmFlag = jvmFlag;
+        }
+
+        /** Closes the channel, which releases the file lock, then frees the lock for this JVM. */
+        @Override
+        public synchronized void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            closeQuietly(channel);
+            jvmFlag.set(false);
+        }
+    }
+
+    /**
+     * Takes the exclusive lock on {@code .lock}. Empty when another instance, or another holder in this JVM,
+     * has it; a holder in this JVM is detected before any channel is opened, so a losing caller never touches
+     * the file. Never waits. The caller releases it with {@link FolderLock#close()}.
+     */
+    public Optional<FolderLock> tryLock() {
+        Path lockFile;
         try {
             Files.createDirectories(dir);
-            channel = FileChannel.open(dir.resolve(LOCK_NAME), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-            FileLock lock = channel.tryLock();
-            if (lock == null) {
-                channel.close();
-                return Optional.empty();
-            }
-            return Optional.of(lock);
-        } catch (OverlappingFileLockException e) {
-            closeQuietly(channel);
-            return Optional.empty();
+            lockFile = dir.toRealPath().resolve(LOCK_NAME);
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Could not lock the update folder", e);
+            return Optional.empty();
+        }
+        AtomicBoolean flag = JVM_HOLDERS.computeIfAbsent(lockFile, key -> new AtomicBoolean());
+        if (!flag.compareAndSet(false, true)) {
+            return Optional.empty();
+        }
+        FileChannel channel = null;
+        try {
+            channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+            FileLock lock = channel.tryLock();
+            if (lock == null) {
+                // Another process holds it; this JVM held nothing on the file, so closing is harmless.
+                closeQuietly(channel);
+                flag.set(false);
+                return Optional.empty();
+            }
+            return Optional.of(new FolderLock(channel, flag));
+        } catch (IOException | OverlappingFileLockException e) {
+            LOG.log(Level.WARNING, "Could not lock the update folder", e);
             closeQuietly(channel);
+            flag.set(false);
             return Optional.empty();
         }
     }
@@ -116,25 +161,14 @@ public class UpdateStorage {
      * a launch preparation, another instance -- has the lock; the next check cleans up then. Never waits.
      */
     public boolean cleanUpIfIdle(Optional<String> keepFileName) {
-        Optional<FileLock> lock = tryLock();
+        Optional<FolderLock> lock = tryLock();
         if (lock.isEmpty()) {
             LOG.fine("Update folder busy, clean-up skipped");
             return false;
         }
-        try {
+        try (FolderLock held = lock.get()) {
             cleanUp(keepFileName);
             return true;
-        } finally {
-            release(lock.get());
-        }
-    }
-
-    /** Releases a lock from {@link #tryLock()} by closing its channel; never throws. */
-    static void release(FileLock lock) {
-        try {
-            lock.acquiredBy().close();
-        } catch (IOException e) {
-            LOG.log(Level.FINE, "Could not release the update folder lock", e);
         }
     }
 

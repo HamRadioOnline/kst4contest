@@ -283,18 +283,17 @@ class UpdateLauncherTest {
     void preparationIsBusyWhileTheUpdatesFolderIsLocked() throws Exception {
         Path dmg = download("a.dmg", "dmg");
         UpdateStorage other = new UpdateStorage(updates, java.time.Clock.systemUTC());
-        java.nio.channels.FileLock held = other.tryLock().orElseThrow();
+        UpdateStorage.FolderLock held = other.tryLock().orElseThrow();
         try {
             UpdateLaunchPlan plan = launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, dmg, sha(dmg));
             assertFalse(plan.ok());
             assertEquals(UpdateError.BUSY, plan.error().orElseThrow());
         } finally {
-            held.acquiredBy().close();
+            held.close();
         }
         assertTrue(launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, dmg, sha(dmg)).ok());
         // The preparation released the folder again.
-        java.nio.channels.FileLock after = other.tryLock().orElseThrow();
-        after.acquiredBy().close();
+        other.tryLock().orElseThrow().close();
     }
 
     @Test
@@ -306,11 +305,9 @@ class UpdateLauncherTest {
         UpdateStorage other = new UpdateStorage(updates, java.time.Clock.systemUTC());
         List<Boolean> lockedDuringMove = new ArrayList<>();
         UpdateLauncher.FileMover probe = (from, to) -> {
-            java.util.Optional<java.nio.channels.FileLock> l = other.tryLock();
+            java.util.Optional<UpdateStorage.FolderLock> l = other.tryLock();
             lockedDuringMove.add(l.isEmpty());
-            if (l.isPresent()) {
-                l.get().acquiredBy().close();
-            }
+            l.ifPresent(UpdateStorage.FolderLock::close);
             Files.move(from, to);
         };
         UpdateLaunchPlan plan = launcher(PUBLISHER, installed, Map.of(), probe)

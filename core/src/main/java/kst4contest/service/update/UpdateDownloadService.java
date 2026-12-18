@@ -13,7 +13,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpResponse;
-import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -194,7 +193,7 @@ public final class UpdateDownloadService {
         if (releaseKey == null) {
             throw new Failure(UpdateError.CHECKSUM_MISSING);
         }
-        Optional<FileLock> lock = storage.tryLock();
+        Optional<UpdateStorage.FolderLock> lock = storage.tryLock();
         if (lock.isEmpty()) {
             throw new Failure(UpdateError.BUSY);
         }
@@ -210,7 +209,7 @@ public final class UpdateDownloadService {
             }
             return downloadVerified(packageUri, pkg.fileSizeBytes(), expected, target, run);
         } finally {
-            closeQuietly(lock.get());
+            lock.get().close();
         }
     }
 
@@ -345,14 +344,6 @@ public final class UpdateDownloadService {
             return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is required by the Java platform", e);
-        }
-    }
-
-    private static void closeQuietly(FileLock lock) {
-        try {
-            lock.acquiredBy().close();
-        } catch (IOException ignored) {
-            // the lock goes away with the process in any case
         }
     }
 

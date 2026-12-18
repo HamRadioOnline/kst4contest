@@ -481,7 +481,7 @@ class UpdateDownloadServiceTest {
             assertFailed(UpdateError.BUSY, run(service()));
             assertEquals(List.of(), requests);
         } finally {
-            held.acquiredBy().close();
+            held.close();
         }
     }
 

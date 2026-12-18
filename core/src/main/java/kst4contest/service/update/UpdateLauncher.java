@@ -5,7 +5,6 @@ import kst4contest.service.update.model.UpdateError;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -105,14 +104,12 @@ public final class UpdateLauncher {
         if (!type.allowsDownload()) {
             return UpdateLaunchPlan.hintOnly();
         }
-        Optional<FileLock> lock = storage.tryLock();
+        Optional<UpdateStorage.FolderLock> lock = storage.tryLock();
         if (lock.isEmpty()) {
             return UpdateLaunchPlan.failed(UpdateError.BUSY, null);
         }
-        try {
+        try (UpdateStorage.FolderLock held = lock.get()) {
             return prepareLocked(type, file, expectedSha256);
-        } finally {
-            UpdateStorage.release(lock.get());
         }
     }
 
