@@ -1160,7 +1160,7 @@ KST4Contest looks for a newer Stable release at startup and, with your consent, 
 
 ### Contest Rule
 
-While KST4Contest is connecting to ON4KST, holding the connection or re-establishing it after a drop, the status bar indicator is hidden and **Download** and **Exit and update now** are locked; an open window shows this. A download that is already running continues. The indicator reappears only after the connection has been closed.
+While KST4Contest is connecting to ON4KST, holding the connection or re-establishing it after a drop, the status bar indicator is hidden and **Download** and **Exit and update now** are locked; an open window shows this. A download that is already running is cancelled. The indicator reappears only after the connection has been closed.
 
 ### Switching It Off
 

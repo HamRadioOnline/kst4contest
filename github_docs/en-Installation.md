@@ -355,7 +355,7 @@ If a newer version exists, the status bar shows "KST4Contest 1.x.y available". C
 
 Nothing happens without your consent: the download starts only after you click **Download**, and KST4Contest exits only after **Exit and update now**. The update window is not "always on top" and does not open by itself.
 
-**Contest rule.** While KST4Contest is connecting to ON4KST, holding the connection or re-establishing it, the status bar indicator is hidden, and **Download** and **Exit and update now** are locked. A download that is already running is not cancelled. Once the connection is closed, you can continue.
+**Contest rule.** While KST4Contest is connecting to ON4KST, holding the connection or re-establishing it, the status bar indicator is hidden, and **Download** and **Exit and update now** are locked. A download that is already running is cancelled. Once the connection is closed, you can continue.
 
 **Security.** The program loads only from `github.com` (and its delivery host `release-assets.githubusercontent.com`). The checksum comes from the signed `SHA256SUMS.txt` of the release; if it does not match or the signature is missing, nothing is started. On Windows the package must also carry a valid Authenticode signature from the expected publisher. If a check fails, nothing is started, the window names the reason, and the manual way through the release page remains. KST4Contest never calls `sudo` or `pkexec`.
 

@@ -355,7 +355,7 @@ Ist eine neuere Version da, erscheint in der Statusleiste der Hinweis „KST4Con
 
 Nichts davon geschieht ohne Zustimmung: Heruntergeladen wird erst nach einem Klick auf **Herunterladen**, beendet wird KST4Contest erst nach **Jetzt beenden und aktualisieren**. Das Update-Fenster ist kein „Immer im Vordergrund“-Fenster und öffnet sich nicht von selbst.
 
-**Contest-Regel.** Solange KST4Contest eine Verbindung zu ON4KST aufbaut, hält oder wiederherstellt, ist der Hinweis in der Statusleiste unsichtbar, und **Herunterladen** sowie **Jetzt beenden und aktualisieren** sind gesperrt. Ein bereits laufender Download wird dabei nicht abgebrochen. Erst nach dem Trennen der Verbindung geht es weiter.
+**Contest-Regel.** Solange KST4Contest eine Verbindung zu ON4KST aufbaut, hält oder wiederherstellt, ist der Hinweis in der Statusleiste unsichtbar, und **Herunterladen** sowie **Jetzt beenden und aktualisieren** sind gesperrt. Ein bereits laufender Download wird dabei abgebrochen. Erst nach dem Trennen der Verbindung geht es weiter.
 
 **Sicherheit.** Das Programm lädt nur von `github.com` (und dem dazugehörigen Auslieferungsserver `release-assets.githubusercontent.com`). Die Prüfsumme kommt aus der signierten Datei `SHA256SUMS.txt` des Releases; passt sie nicht oder fehlt die Signatur, wird nichts gestartet. Unter Windows muss das Paket außerdem eine gültige Authenticode-Signatur des erwarteten Herausgebers tragen. Schlägt eine Prüfung fehl, wird nichts gestartet, das Fenster nennt den Grund, und es bleibt der manuelle Weg über die Release-Seite. KST4Contest ruft nie `sudo` oder `pkexec` auf.
 

@@ -108,6 +108,21 @@ class UpdateWindowState {
         }
     }
 
+    /**
+     * Follows the chat connection. A connection attempt locks download and update (contest
+     * rule, spec 4a) and cancels a download that is still running; the service then reports
+     * [UpdateError.CANCELLED], which [downloadFinished] shows.
+     *
+     * @param cancelDownload asks the download service to cancel; must not block, because
+     *                       this runs on the event thread
+     */
+    fun connectionChanged(busy: Boolean, cancelDownload: Runnable) {
+        connectionBusy = busy
+        if (busy && download == DownloadUiState.DOWNLOADING) {
+            cancelDownload.run()
+        }
+    }
+
     fun downloadStarted() {
         download = DownloadUiState.DOWNLOADING
         downloadFileName = check?.selectedPackage()?.map { it.fileName() }?.orElse(null)

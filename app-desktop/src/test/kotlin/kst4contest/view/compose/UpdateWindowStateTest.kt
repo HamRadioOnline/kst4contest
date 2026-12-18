@@ -300,4 +300,25 @@ class UpdateWindowStateTest {
         state.launchKeptRunning(null, Path.of("updates"), null)
         assertNull(state.launchNotice)
     }
+    @Test
+    fun aConnectionAttemptCancelsTheRunningDownload() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        var cancels = 0
+
+        state.connectionChanged(false) { cancels++ }
+        assertEquals(0, cancels)
+
+        state.connectionChanged(true) { cancels++ }
+        assertEquals(1, cancels)
+        assertFalse(state.actionsEnabled)
+
+        // The service answers the cancel with CANCELLED, which the window shows.
+        state.downloadFinished(UpdateDownloadResult.failure(UpdateError.CANCELLED))
+        assertEquals(DownloadUiState.CANCELLED, state.download)
+
+        state.connectionChanged(true) { cancels++ }
+        assertEquals(1, cancels, "nothing to cancel without a running download")
+    }
 }

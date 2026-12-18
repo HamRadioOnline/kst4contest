@@ -529,7 +529,7 @@ Sperre nie.
 - Inhalt: Änderungen, Paketname, Größe, „Herunterladen“, Fortschritt mit „Abbrechen“,
   Prüfstatus, danach „Jetzt beenden und aktualisieren“ oder „Später“, außerdem „Für
   diese Sitzung ausblenden“. Während `isConnectionAttemptActive()` sind Herunterladen
-  und Aktualisieren gesperrt.
+  und Aktualisieren gesperrt; ein laufender Download wird abgebrochen, und das Fenster meldet den Abbruch.
 
 ### 4b. Ausführung je Installationsart
 

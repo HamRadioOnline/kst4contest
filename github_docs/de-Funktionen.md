@@ -1182,7 +1182,7 @@ KST4Contest sucht beim Start nach einem neueren Stable-Release und kann es nach 
 
 ### Contest-Regel
 
-Solange KST4Contest eine Verbindung zu ON4KST aufbaut, hält oder nach einem Abbruch wiederherstellt, ist der Hinweis in der Statusleiste unsichtbar, und **Herunterladen** sowie **Jetzt beenden und aktualisieren** sind gesperrt; ein offenes Fenster zeigt das an. Ein bereits laufender Download läuft weiter. Erst nach dem Trennen der Verbindung erscheint der Hinweis wieder.
+Solange KST4Contest eine Verbindung zu ON4KST aufbaut, hält oder nach einem Abbruch wiederherstellt, ist der Hinweis in der Statusleiste unsichtbar, und **Herunterladen** sowie **Jetzt beenden und aktualisieren** sind gesperrt; ein offenes Fenster zeigt das an. Ein bereits laufender Download wird abgebrochen. Erst nach dem Trennen der Verbindung erscheint der Hinweis wieder.
 
 ### Abschalten
 

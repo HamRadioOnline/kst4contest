@@ -1758,8 +1758,15 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			connectionStateFeed.push(state, detail);
 		}
 
-		// Contest rule: no update download or launch while a connection is being made or held.
-		updateWindowState.setConnectionBusy(effectiveState.isConnectionAttemptActive());
+		// Contest rule: no update download or launch while a connection is being made or held;
+		// a download still running is cancelled. cancel() only flags the run and closes its
+		// stream, so it does not block this event thread.
+		updateWindowState.connectionChanged(effectiveState.isConnectionAttemptActive(), () -> {
+			kst4contest.service.update.UpdateDownloadService download = updateDownloadService;
+			if (download != null) {
+				download.cancel();
+			}
+		});
 
 		logConnectionIndicatorTransition(effectiveState, stateDetail);
 	}
