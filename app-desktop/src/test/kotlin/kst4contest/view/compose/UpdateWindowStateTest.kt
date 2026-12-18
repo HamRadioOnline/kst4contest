@@ -154,9 +154,9 @@ class UpdateWindowStateTest {
         val state = UpdateWindowState()
         state.applyCheck(available())
         state.downloadStarted()
-        state.downloadFinished(UpdateDownloadResult.success(Path.of("x.msi"), "ab".repeat(32)))
+        state.downloadFinished(UpdateDownloadResult.success(Path.of(msi.fileName()), "ab".repeat(32)))
+        assertEquals(DownloadUiState.READY, state.download)
 
-        val newer = UpdatePackageInfo(PackageType.WINDOWS_MSI, "x86_64", "KST4Contest-1.52.0.msi", 1L)
         state.applyCheck(result(UpdateCheckState.UPDATE_AVAILABLE, newer, version = "1.52.0"))
 
         assertEquals(DownloadUiState.IDLE, state.download)
@@ -202,5 +202,102 @@ class UpdateWindowStateTest {
         assertEquals(UpdateError.IO, state.error)
         assertNull(state.launchNotice)
         assertNull(state.launchFolder)
+    }
+    private val newer = UpdatePackageInfo(PackageType.WINDOWS_MSI, "x86_64", "KST4Contest-1.52.0.msi", 1L)
+
+    private fun ready(name: String = msi.fileName()) =
+        UpdateDownloadResult.success(Path.of("updates", name), "ab".repeat(32))
+
+    @Test
+    fun aDownloadThatFinishesAfterTheOfferChangedIsDropped() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        // The newer offer arrives while the old package is still downloading.
+        state.applyCheck(result(UpdateCheckState.UPDATE_AVAILABLE, newer, version = "1.52.0"))
+        assertEquals(DownloadUiState.DOWNLOADING, state.download)
+
+        state.downloadFinished(ready())
+
+        assertEquals(DownloadUiState.IDLE, state.download)
+        assertNull(state.downloadedFile)
+        assertNull(state.downloadedSha256)
+    }
+
+    @Test
+    fun aDownloadThatFinishesAfterTheOfferWentAwayIsDropped() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.applyCheck(result(UpdateCheckState.UP_TO_DATE))
+
+        state.downloadFinished(UpdateDownloadResult.failure(UpdateError.NETWORK))
+
+        assertEquals(DownloadUiState.IDLE, state.download)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun aFailedCheckKeepsAReadyDownload() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.downloadFinished(ready())
+
+        state.applyCheck(result(UpdateCheckState.FAILED, error = UpdateError.NETWORK))
+
+        assertEquals(DownloadUiState.READY, state.download)
+        assertEquals(Path.of("updates", msi.fileName()), state.downloadedFile)
+    }
+
+    @Test
+    fun aFailedCheckDuringTheDownloadKeepsItsResult() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.applyCheck(result(UpdateCheckState.FAILED, error = UpdateError.NETWORK))
+
+        state.downloadFinished(ready())
+
+        assertEquals(DownloadUiState.READY, state.download)
+        assertEquals(Path.of("updates", msi.fileName()), state.downloadedFile)
+    }
+
+    @Test
+    fun aDownloadFinishingDuringAManualCheckIsKeptForTheSameOffer() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.applyCheck(result(UpdateCheckState.CHECKING, version = ""))
+
+        state.downloadFinished(ready())
+        assertEquals(DownloadUiState.READY, state.download)
+
+        state.applyCheck(available())
+        assertEquals(DownloadUiState.READY, state.download)
+    }
+
+    private fun appImageCheck() = UpdateCheckResult(
+        UpdateCheckState.UPDATE_AVAILABLE, ResultSource.NETWORK, UpdateInformation(),
+        UpdatePackageInfo(PackageType.LINUX_APPIMAGE, "x86_64", "KST4Contest-1.51.0.AppImage", 1L),
+        PackageType.LINUX_APPIMAGE, "1.51.0", null, true,
+    )
+
+    @Test
+    fun appImageManualNoticeOnlyForTheManualPlan() {
+        val state = UpdateWindowState()
+        state.applyCheck(appImageCheck())
+
+        state.launchKeptRunning(null, Path.of("updates"), "KST4Contest-1.51.0.AppImage")
+        assertEquals(UpdateLaunchNotice.APPIMAGE_MANUAL, state.launchNotice)
+
+        // A failed replacement opens the folder too, but the new file is not "kept" there by plan.
+        state.launchKeptRunning(UpdateError.IO, Path.of("updates"), null)
+        assertNull(state.launchNotice)
+        assertEquals(UpdateError.IO, state.error)
+        assertEquals(Path.of("updates").toString(), state.launchFolder)
+
+        state.launchKeptRunning(null, Path.of("updates"), null)
+        assertNull(state.launchNotice)
     }
 }

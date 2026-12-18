@@ -92,17 +92,18 @@ class UpdateWindowState {
     /**
      * Takes a new check result, replacing the old one.
      *
-     * A running manual check ([UpdateCheckState.CHECKING]) keeps the download as it is. Any
-     * other result that offers a different package, or none, drops a download that is not
-     * running: a ready file of an older offer must not be installed for the newer one.
+     * A running manual check ([UpdateCheckState.CHECKING]) and a failed one
+     * ([UpdateCheckState.FAILED], which is no new offer) keep the download as it is. Any other
+     * result that offers a different package, or none, drops a download that is not running:
+     * a ready file of an older offer must not be installed for the newer one. A running
+     * download is judged when it finishes, in [downloadFinished].
      */
     fun applyCheck(result: UpdateCheckResult) {
         check = result
-        if (result.state() == UpdateCheckState.CHECKING || download == DownloadUiState.DOWNLOADING) {
+        if (!isOffer(result) || download == DownloadUiState.DOWNLOADING) {
             return
         }
-        val offered = result.selectedPackage().map { it.fileName() }.orElse(null)
-        if (offered != downloadFileName) {
+        if (offeredFileName() != downloadFileName) {
             resetDownload()
         }
     }
@@ -125,7 +126,18 @@ class UpdateWindowState {
         }
     }
 
+    /**
+     * Takes the outcome of the download. When the offer changed while it ran, the result
+     * belongs to a package nobody offers any more and is dropped; the clean-up after that
+     * check removes the file.
+     */
     fun downloadFinished(result: UpdateDownloadResult) {
+        val current = check
+        val finishedName = result.file().map { it.fileName?.toString() }.orElse(null) ?: downloadFileName
+        if (current != null && isOffer(current) && finishedName != offeredFileName()) {
+            resetDownload()
+            return
+        }
         val problem = result.error().orElse(null)
         when {
             problem == UpdateError.CANCELLED -> download = DownloadUiState.CANCELLED
@@ -165,11 +177,18 @@ class UpdateWindowState {
         launchNotice = if (folder == null) {
             null
         } else if (check?.installedType() == PackageType.LINUX_APPIMAGE) {
-            UpdateLaunchNotice.APPIMAGE_MANUAL
+            // Only the manual plan keeps the new file in the folder; a failed swap does not.
+            if (problem == null && newFileName != null) UpdateLaunchNotice.APPIMAGE_MANUAL else null
         } else {
             UpdateLaunchNotice.MSI_MANUAL
         }
     }
+
+    /** Whether a result says what is on offer: not a running check, not a failed one. */
+    private fun isOffer(result: UpdateCheckResult): Boolean =
+        result.state() != UpdateCheckState.CHECKING && result.state() != UpdateCheckState.FAILED
+
+    private fun offeredFileName(): String? = check?.selectedPackage()?.map { it.fileName() }?.orElse(null)
 
     /** The change log of the offered release, one section per version. */
     val changeLog: List<UpdateSection>
