@@ -117,4 +117,9 @@ public final class ComposeMenuActions implements MainMenuActions {
     public void showAbout() {
         application.runOnUi(application::menuActionShowAbout);
     }
+
+    @Override
+    public void checkForUpdates() {
+        application.runOnUi(application::menuActionCheckForUpdates);
+    }
 }

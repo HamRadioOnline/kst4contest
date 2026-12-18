@@ -134,6 +134,7 @@ fun mainMenuModel(
                 enabled = true,
                 actions::contactAuthor,
             ),
+            MenuEntry.Item(strings.menuCheckForUpdates, enabled = true, actions::checkForUpdates),
             MenuEntry.Separator,
             MenuEntry.Item(strings.menuAbout, enabled = true, actions::showAbout),
         ),

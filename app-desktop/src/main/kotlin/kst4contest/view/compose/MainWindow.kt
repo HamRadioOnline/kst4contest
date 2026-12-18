@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import kst4contest.view.i18n.LocalStrings
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -119,6 +120,7 @@ fun FrameWindowScope.MainWindow(
                 threadButtons = state.threadButtons,
                 showConnectionBadge = !PlatformUtils.isMacOs(),
                 modifier = Modifier.fillMaxWidth(),
+                updateNotice = updateNoticeFor(state.surroundings),
             )
 
             HorizontalDivider(thickness = Density.HAIRLINE)
@@ -312,4 +314,15 @@ private fun StationColumn(
         ),
     )
     StationContextOverlays(stationContextMenu, state, onShowOnMap)
+}
+
+/** The update indicator for the status bar, or null while it is hidden. */
+@Composable
+private fun updateNoticeFor(surroundings: MainWindowSurroundings): UpdateNotice? {
+    val update = surroundings.update ?: return null
+    val check = update.check
+    if (check == null || !updateIndicatorVisible(check, update.dismissedForSession, surroundings.connectionState)) {
+        return null
+    }
+    return UpdateNotice(LocalStrings.current.updateIndicator(check.latestVersion()), surroundings.openUpdateWindow)
 }

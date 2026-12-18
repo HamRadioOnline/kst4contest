@@ -248,6 +248,15 @@ class MainWindowSurroundings(private val menu: MainMenuState = MainMenuState()) 
 
     var settingsWindowOpen: Boolean by mutableStateOf(false)
 
+    /**
+     * The update window's state, read for the status bar indicator; null until the
+     * application has set up the update check.
+     */
+    var update: UpdateWindowState? by mutableStateOf(null)
+
+    /** What a click on the update indicator does: open the update window. */
+    var openUpdateWindow: () -> Unit = {}
+
     var monitorWindowOpen: Boolean by mutableStateOf(false)
 
     /**

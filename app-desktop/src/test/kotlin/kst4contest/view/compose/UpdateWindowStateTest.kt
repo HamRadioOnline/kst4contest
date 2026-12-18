@@ -1,123 +1,206 @@
 package kst4contest.view.compose
 
 import kst4contest.model.UpdateInformation
-import org.junit.jupiter.api.Test
+import kst4contest.service.update.model.DownloadProgress
+import kst4contest.service.update.model.PackageType
+import kst4contest.service.update.model.ResultSource
+import kst4contest.service.update.model.UpdateCheckResult
+import kst4contest.service.update.model.UpdateCheckState
+import kst4contest.service.update.model.UpdateDownloadResult
+import kst4contest.service.update.model.UpdateError
+import kst4contest.service.update.model.UpdatePackageInfo
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.nio.file.Path
 
 /**
- * When the update window opens, and what it says.
- *
- * The decision matters in both directions: a window that opens without an update is a
- * daily annoyance, and one that stays shut when an update exists defeats the whole
- * mechanism.
+ * What the update window shows: the check result as core reports it, and the download that
+ * follows it. The state no longer compares versions itself; it only follows what it is told.
  */
 class UpdateWindowStateTest {
 
-    private fun semantic(version: String) = UpdateInformation().apply {
-        latestSemanticVersionOnServer = version
-    }
+    private val msi = UpdatePackageInfo(PackageType.WINDOWS_MSI, "x86_64", "KST4Contest-1.51.0.msi", 1234L)
 
-    private fun numeric(number: Double) = UpdateInformation().apply {
-        latestVersionNumberOnServer = number
-    }
+    private fun result(
+        state: UpdateCheckState,
+        pkg: UpdatePackageInfo? = null,
+        error: UpdateError? = null,
+        version: String = "1.51.0",
+    ) = UpdateCheckResult(
+        state, ResultSource.NETWORK, UpdateInformation(), pkg, PackageType.WINDOWS_MSI, version, error, true,
+    )
 
-    private fun state(information: UpdateInformation?) =
-        UpdateWindowState(information, currentVersion = "1.50.0", currentVersionNumber = 1.50)
-
-    @Test
-    fun `a newer semantic version on the server is an update`() {
-        assertTrue(state(semantic("1.51.0")).updateAvailable)
-        assertTrue(state(semantic("2.0.0")).updateAvailable)
-    }
+    private fun available() = result(UpdateCheckState.UPDATE_AVAILABLE, msi)
 
     @Test
-    fun `the same or an older semantic version is not`() {
-        assertFalse(state(semantic("1.50.0")).updateAvailable,
-            "the running version is not an update to itself")
-        assertFalse(state(semantic("1.49.9")).updateAvailable,
-            "a server rolled back must not push the operator downwards")
-    }
+    fun checkingThenUpToDate() {
+        val state = UpdateWindowState()
+        state.applyCheck(result(UpdateCheckState.CHECKING, version = ""))
+        assertEquals(UpdateCheckState.CHECKING, state.check?.state())
 
-    @Test
-    fun `without a semantic version the numeric comparison decides`() {
-        val older = numeric(1.49)
-        val newer = numeric(1.51)
-
-        assertFalse(older.hasSemanticVersion(), "this is the path the test is about")
-        assertFalse(state(older).updateAvailable)
-        assertTrue(state(newer).updateAvailable)
+        state.applyCheck(result(UpdateCheckState.UP_TO_DATE))
+        assertEquals(UpdateCheckState.UP_TO_DATE, state.check?.state())
+        assertNull(state.error)
     }
 
     @Test
-    fun `absent update information is not an update`() {
-        // The check runs at startup. A download that failed must not keep the
-        // application from coming up, and must not claim an update either.
-        assertFalse(state(null).updateAvailable)
+    fun checkingThenUpdateAvailable() {
+        val state = UpdateWindowState()
+        state.applyCheck(result(UpdateCheckState.CHECKING, version = ""))
+        state.applyCheck(available())
+
+        assertEquals(UpdateCheckState.UPDATE_AVAILABLE, state.check?.state())
+        assertEquals(DownloadUiState.IDLE, state.download)
     }
 
     @Test
-    fun `the version lines carry the product name, not the directory name`() {
-        val state = state(semantic("1.51.0"))
+    fun checkingThenFailedCarriesTheError() {
+        val state = UpdateWindowState()
+        state.applyCheck(result(UpdateCheckState.CHECKING, version = ""))
+        state.applyCheck(result(UpdateCheckState.FAILED, error = UpdateError.NETWORK))
 
-        assertEquals("KST4Contest 1.50.0", state.installedVersion)
-        assertEquals("KST4Contest 1.51.0", state.latestVersion)
+        assertEquals(UpdateCheckState.FAILED, state.check?.state())
+        assertEquals(UpdateError.NETWORK, state.check?.error()?.orElse(null))
     }
 
     @Test
-    fun `a change log row becomes a heading with its lines`() {
-        val information = semantic("1.51.0").apply {
-            changeLog = arrayListOf(
-                arrayOf("1.51.0", "Compose settings window", "Tabs sized to their titles"),
-                arrayOf("1.50.0", "Gradle build"),
-            )
-        }
+    fun downloadRunsToReady() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
 
-        val sections = state(information).changeLog
+        state.downloadStarted()
+        assertEquals(DownloadUiState.DOWNLOADING, state.download)
 
-        assertEquals(2, sections.size)
-        assertEquals("1.51.0", sections[0].title)
-        assertEquals(
-            listOf("Compose settings window", "Tabs sized to their titles"),
-            sections[0].entries,
-        )
-        assertEquals(listOf("Gradle build"), sections[1].entries)
+        state.downloadProgress(DownloadProgress(10, 1234))
+        assertEquals(DownloadProgress(10, 1234), state.progress)
+
+        val file = Path.of("updates", "KST4Contest-1.51.0.msi")
+        state.downloadFinished(UpdateDownloadResult.success(file, "ab".repeat(32)))
+        assertEquals(DownloadUiState.READY, state.download)
+        assertEquals(file, state.downloadedFile)
+        assertEquals("ab".repeat(32), state.downloadedSha256)
+        assertNull(state.error)
     }
 
     @Test
-    fun `a heading without lines is kept`() {
-        val information = semantic("1.51.0").apply {
-            changeLog = arrayListOf(arrayOf("1.51.0"))
-        }
+    fun downloadCancelled() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
 
-        val sections = state(information).changeLog
+        state.downloadFinished(UpdateDownloadResult.failure(UpdateError.CANCELLED))
 
-        assertEquals(1, sections.size,
-            "a version that brought no listed change is still worth showing as released")
-        assertTrue(sections[0].entries.isEmpty())
+        assertEquals(DownloadUiState.CANCELLED, state.download)
+        assertNull(state.downloadedFile)
     }
 
     @Test
-    fun `known bugs read the same way as the change log`() {
-        val information = semantic("1.51.0").apply {
-            bugList = arrayListOf(arrayOf("Profile switch", "The confirmation opens behind"))
-        }
+    fun downloadFailedCarriesTheError() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
 
-        val sections = state(information).knownBugs
+        state.downloadFinished(UpdateDownloadResult.failure(UpdateError.CHECKSUM_MISMATCH))
 
-        assertEquals("Profile switch", sections[0].title)
-        assertEquals(listOf("The confirmation opens behind"), sections[0].entries)
+        assertEquals(DownloadUiState.FAILED, state.download)
+        assertEquals(UpdateError.CHECKSUM_MISMATCH, state.error)
+        assertNull(state.downloadedFile)
     }
 
     @Test
-    fun `an empty update information yields empty text rather than null`() {
-        val state = state(UpdateInformation())
+    fun aNewDownloadClearsTheOldError() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.downloadFinished(UpdateDownloadResult.failure(UpdateError.NETWORK))
 
-        assertEquals("", state.majorChanges)
-        assertEquals("", state.adminMessage)
-        assertEquals("", state.releasePageUrl)
-        assertTrue(state.changeLog.isEmpty())
-        assertTrue(state.knownBugs.isEmpty())
+        state.downloadStarted()
+
+        assertEquals(DownloadUiState.DOWNLOADING, state.download)
+        assertNull(state.error)
+        assertNull(state.progress)
+    }
+
+    @Test
+    fun actionsDisabledWhileConnectionBusy() {
+        val state = UpdateWindowState()
+        assertTrue(state.actionsEnabled)
+
+        state.connectionBusy = true
+        assertFalse(state.actionsEnabled)
+
+        state.connectionBusy = false
+        assertTrue(state.actionsEnabled)
+    }
+
+    @Test
+    fun newResultReplacesOld() {
+        val state = UpdateWindowState()
+        val first = available()
+        state.applyCheck(first)
+        assertSame(first, state.check)
+
+        val second = result(UpdateCheckState.UP_TO_DATE)
+        state.applyCheck(second)
+        assertSame(second, state.check)
+    }
+
+    @Test
+    fun aDifferentPackageResetsAReadyDownload() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+        state.downloadFinished(UpdateDownloadResult.success(Path.of("x.msi"), "ab".repeat(32)))
+
+        val newer = UpdatePackageInfo(PackageType.WINDOWS_MSI, "x86_64", "KST4Contest-1.52.0.msi", 1L)
+        state.applyCheck(result(UpdateCheckState.UPDATE_AVAILABLE, newer, version = "1.52.0"))
+
+        assertEquals(DownloadUiState.IDLE, state.download)
+        assertNull(state.downloadedFile)
+    }
+
+    @Test
+    fun aRunningManualCheckKeepsTheDownload() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.downloadStarted()
+
+        state.applyCheck(result(UpdateCheckState.CHECKING, version = ""))
+        assertEquals(DownloadUiState.DOWNLOADING, state.download)
+
+        state.applyCheck(available())
+        assertEquals(DownloadUiState.DOWNLOADING, state.download)
+    }
+
+    @Test
+    fun aKeptRunningLaunchShowsTheManualPathForWindows() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.launchPreparing()
+        assertTrue(state.preparing)
+
+        state.launchKeptRunning(UpdateError.AUTHENTICODE, Path.of("updates"), null)
+
+        assertFalse(state.preparing)
+        assertEquals(UpdateError.AUTHENTICODE, state.error)
+        assertEquals(UpdateLaunchNotice.MSI_MANUAL, state.launchNotice)
+        assertEquals(Path.of("updates").toString(), state.launchFolder)
+    }
+
+    @Test
+    fun aLaunchWithoutPlanIsAGenericFailure() {
+        val state = UpdateWindowState()
+        state.applyCheck(available())
+        state.launchPreparing()
+
+        state.launchKeptRunning(UpdateError.IO, null, null)
+
+        assertEquals(UpdateError.IO, state.error)
+        assertNull(state.launchNotice)
+        assertNull(state.launchFolder)
     }
 }

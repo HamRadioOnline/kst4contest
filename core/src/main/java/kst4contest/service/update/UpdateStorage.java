@@ -1,5 +1,7 @@
 package kst4contest.service.update;
 
+import kst4contest.service.update.model.PackageType;
+
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -92,8 +94,10 @@ public class UpdateStorage {
 
     /**
      * Removes temp files older than one day and every package except {@code keepFileName}. Fresh temp files
-     * stay: another instance may still be writing them. Only the lock file and names outside the file name
-     * rule are never touched. Call it while holding the lock, or before any download starts.
+     * stay: another instance may still be writing them. A package is a file with a package extension
+     * ({@code .msi}, {@code .dmg}, {@code .AppImage}); everything else in the folder -- the feed cache, its
+     * signature, the time of the last check, the installer logs, the lock -- is never touched. Call it while
+     * holding the lock, or before any download starts.
      */
     public void cleanUp(Optional<String> keepFileName) {
         if (!Files.isDirectory(dir)) {
@@ -119,12 +123,22 @@ public class UpdateStorage {
                 if (modified.isBefore(cutoff)) {
                     Files.deleteIfExists(entry);
                 }
-            } else if (keep.isEmpty() || !keep.get().equals(name)) {
+            } else if (isPackageName(name) && (keep.isEmpty() || !keep.get().equals(name))) {
                 Files.deleteIfExists(entry);
             }
         } catch (IOException e) {
             LOG.log(Level.FINE, "Could not remove " + name, e);
         }
+    }
+
+    private static boolean isPackageName(String name) {
+        for (PackageType type : PackageType.values()) {
+            String extension = type.fileExtension();
+            if (extension != null && name.endsWith(extension)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A regular file that is not a symbolic link; {@code false} for links, folders and missing paths. */

@@ -68,6 +68,13 @@ fun NotificationTab(state: NotificationTabState, onRefused: (String) -> Unit) {
             ) { state.notify_bandUpgradePriorityBoostEnabled = it }
         }
 
+        Form.section(strings.notificationUpdatesSection) {
+            Form.check(
+                strings.settingsNotifyCheckForUpdates,
+                state.notify_checkForUpdatesOnStart,
+            ) { state.notify_checkForUpdatesOnStart = it }
+        }
+
         Form.section(strings.notificationClusterSection) {
             Form.check(strings.notificationClusterEnabled, state.notify_dxClusterServerEnabled) {
                 state.enableDxClusterServer(it)

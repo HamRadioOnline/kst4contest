@@ -42,7 +42,8 @@ import kst4contest.controller.On4KstConnectionState
  * only the indicators are left here — which is also what finally makes the bar wrap
  * properly on a narrow window instead of pushing the badges out of sight.
  *
- * The connection and notice indicators remain non-clickable. A background-thread status is
+ * The connection and notice indicators remain non-clickable, except the update indicator,
+ * which opens the update window. A background-thread status is
  * actionable only when the application explicitly registers an action for that source; the
  * beacon uses this for its quick switch, while every other worker remains a plain label.
  */
@@ -56,6 +57,8 @@ fun StatusBar(
     threadButtons: ThreadStatusButtons,
     showConnectionBadge: Boolean = true,
     modifier: Modifier = Modifier,
+    /** The update indicator, or null when it is hidden; see [updateIndicatorVisible]. */
+    updateNotice: UpdateNotice? = null,
 ) {
     FlowRow(
         modifier = modifier.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -71,6 +74,34 @@ fun StatusBar(
         BlinkingNoticeView(bandUpgradeNotice, BAND_UPGRADE_BACKGROUND)
 
         threadButtons.buttons.forEach { ThreadStatusButtonView(it) }
+
+        updateNotice?.let { UpdateNoticeView(it) }
+    }
+}
+
+/**
+ * The update indicator. The one notice that is clickable: a click opens the update window
+ * directly, without a menu of its own -- on macOS a popup at the top edge of the window
+ * would collide with the main window's Escape handling.
+ */
+@Composable
+private fun UpdateNoticeView(notice: UpdateNotice) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minHeight = 22.dp)
+            .background(scheme.primary, NOTICE_SHAPE)
+            .clickable(role = Role.Button) { notice.onClick() }
+            .padding(NOTICE_PADDING),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = notice.label,
+            color = scheme.onPrimary,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+        )
     }
 }
 

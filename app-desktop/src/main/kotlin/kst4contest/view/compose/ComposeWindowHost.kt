@@ -194,9 +194,8 @@ class ComposeWindowHost(
         heightDp: Float,
         onResized: ((Float, Float) -> Unit)? = null,
         /**
-         * Raised above the other windows. The update window needs it: it opens during
-         * startup, and behind the main window it goes unnoticed, which is the one thing
-         * it exists not to do.
+         * Raised above the other windows, for a window the operator explicitly pins there
+         * (the station map).
          */
         alwaysOnTop: Boolean = false,
         /**

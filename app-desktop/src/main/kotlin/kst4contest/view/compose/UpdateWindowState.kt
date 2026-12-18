@@ -1,85 +1,196 @@
 package kst4contest.view.compose
 
-import kst4contest.model.UpdateInformation
-import kst4contest.utils.VersionUtils
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kst4contest.service.update.model.DownloadProgress
+import kst4contest.service.update.model.PackageType
+import kst4contest.service.update.model.UpdateCheckResult
+import kst4contest.service.update.model.UpdateCheckState
+import kst4contest.service.update.model.UpdateDownloadResult
+import kst4contest.service.update.model.UpdateError
+import java.nio.file.Path
 
 /**
- * One branch of the update window's tree: a heading and the lines beneath it.
+ * One branch of the update window's change log or bug list: a heading and the lines beneath it.
  *
- * Both branches of that tree have the same shape. The change log and the bug list
- * arrive as arrays whose first element is the heading and whose remaining elements are
- * the lines, so one type serves both.
+ * The feed carries both as arrays whose first element is the heading and whose remaining
+ * elements are the lines, so one type serves both.
  */
 data class UpdateSection(val title: String, val entries: List<String>)
 
+/** Where the download of the offered package stands. */
+enum class DownloadUiState { IDLE, DOWNLOADING, CANCELLED, FAILED, READY }
+
+/** What the window explains after "exit and update" kept the application running. */
+enum class UpdateLaunchNotice {
+    /** Windows: run the installer from the opened folder by hand. */
+    MSI_MANUAL,
+
+    /** AppImage in a read-only folder: the new file stays in the updates folder. */
+    APPIMAGE_MANUAL,
+}
+
 /**
- * What the update window shows, and whether it opens at all.
+ * What the update window shows.
  *
- * Free of any toolkit so the decision can be tested. The decision is the interesting
- * part: an update window that opens when there is no update is a daily annoyance, and
- * one that stays shut when there is an update defeats the whole mechanism.
- *
- * @param currentVersion the running version, `ApplicationConstants.APPLICATION_CURRENT_VERSION`
- * @param currentVersionNumber the running version as a number, for the older
- *        comparison that is still used when the server reports no semantic version
+ * Compose state, written only on the event thread: the application hands every core result
+ * over through `UiDispatcher`. It compares no versions itself -- that is the check service's
+ * job -- and only follows the check result and the download it is told about.
  */
-class UpdateWindowState(
-    private val updateInformation: UpdateInformation?,
-    private val currentVersion: String,
-    private val currentVersionNumber: Double,
-) {
+class UpdateWindowState {
+
+    /** The latest check result, or null before the first one. */
+    var check: UpdateCheckResult? by mutableStateOf(null)
+        private set
+
+    var download: DownloadUiState by mutableStateOf(DownloadUiState.IDLE)
+        private set
+
+    var progress: DownloadProgress? by mutableStateOf(null)
+        private set
+
+    /** The last download or launch problem; a check problem stays inside [check]. */
+    var error: UpdateError? by mutableStateOf(null)
+        private set
+
+    /** True while a chat connection is being made, held or re-established. */
+    var connectionBusy: Boolean by mutableStateOf(false)
+
+    /** "Hide for this session": the status bar indicator stays away until the next start. */
+    var dismissedForSession: Boolean by mutableStateOf(false)
+
+    /** True while the launch is being prepared off the event thread. */
+    var preparing: Boolean by mutableStateOf(false)
+        private set
+
+    var launchNotice: UpdateLaunchNotice? by mutableStateOf(null)
+        private set
+
+    /** The folder the launch pointed the operator at, as text, or null. */
+    var launchFolder: String? by mutableStateOf(null)
+        private set
+
+    /** The name of the new file when it stays in the updates folder. */
+    var launchFileName: String? by mutableStateOf(null)
+        private set
+
+    /** The verified package, set once [download] is [DownloadUiState.READY]. */
+    var downloadedFile: Path? by mutableStateOf(null)
+        private set
+
+    var downloadedSha256: String? by mutableStateOf(null)
+        private set
+
+    /** The file name the current download belongs to, to notice a different offer. */
+    private var downloadFileName: String? = null
+
+    /** Download and update are locked while the chat connection is busy (contest rule). */
+    val actionsEnabled: Boolean
+        get() = !connectionBusy
 
     /**
-     * Whether an update exists.
+     * Takes a new check result, replacing the old one.
      *
-     * Two comparisons, as in the JavaFX window: a semantic one when the server reports
-     * a semantic version, and the older numeric one otherwise. Absent update
-     * information means no update — the check runs at startup, and a failed download
-     * must not stop the application from coming up.
+     * A running manual check ([UpdateCheckState.CHECKING]) keeps the download as it is. Any
+     * other result that offers a different package, or none, drops a download that is not
+     * running: a ready file of an older offer must not be installed for the newer one.
      */
-    val updateAvailable: Boolean
-        get() {
-            val information = updateInformation ?: return false
+    fun applyCheck(result: UpdateCheckResult) {
+        check = result
+        if (result.state() == UpdateCheckState.CHECKING || download == DownloadUiState.DOWNLOADING) {
+            return
+        }
+        val offered = result.selectedPackage().map { it.fileName() }.orElse(null)
+        if (offered != downloadFileName) {
+            resetDownload()
+        }
+    }
 
-            return if (information.hasSemanticVersion()) {
-                VersionUtils.compareStableVersions(
-                    information.latestSemanticVersionOnServer,
-                    currentVersion,
-                ) > 0
-            } else {
-                information.latestVersionNumberOnServer > currentVersionNumber
+    fun downloadStarted() {
+        download = DownloadUiState.DOWNLOADING
+        downloadFileName = check?.selectedPackage()?.map { it.fileName() }?.orElse(null)
+        progress = null
+        error = null
+        launchNotice = null
+        launchFolder = null
+        launchFileName = null
+        downloadedFile = null
+        downloadedSha256 = null
+    }
+
+    fun downloadProgress(value: DownloadProgress) {
+        if (download == DownloadUiState.DOWNLOADING) {
+            progress = value
+        }
+    }
+
+    fun downloadFinished(result: UpdateDownloadResult) {
+        val problem = result.error().orElse(null)
+        when {
+            problem == UpdateError.CANCELLED -> download = DownloadUiState.CANCELLED
+            problem != null || result.file().isEmpty || result.sha256().isEmpty -> {
+                download = DownloadUiState.FAILED
+                error = problem ?: UpdateError.IO
+            }
+            else -> {
+                download = DownloadUiState.READY
+                downloadedFile = result.file().get()
+                downloadedSha256 = result.sha256().get()
             }
         }
+    }
 
-    /** "KST4Contest 1.50.0", as the window prints it. */
-    val installedVersion: String
-        get() = DISPLAY_NAME + " " + currentVersion
-
-    val latestVersion: String
-        get() = DISPLAY_NAME + " " + (updateInformation?.latestVersionForDisplay ?: "")
-
-    val majorChanges: String
-        get() = updateInformation?.majorChanges ?: ""
-
-    val adminMessage: String
-        get() = updateInformation?.adminMessage ?: ""
-
-    /** Opened in the system browser by the "Open release page" link. */
-    val releasePageUrl: String
-        get() = updateInformation?.latestVersionPathOnWebserver ?: ""
-
-    val changeLog: List<UpdateSection>
-        get() = sectionsOf(updateInformation?.changeLog)
-
-    val knownBugs: List<UpdateSection>
-        get() = sectionsOf(updateInformation?.bugList)
+    fun launchPreparing() {
+        preparing = true
+        error = null
+        launchNotice = null
+        launchFolder = null
+        launchFileName = null
+    }
 
     /**
-     * Turns the stored arrays into sections.
+     * The application keeps running after "exit and update": the preparation failed, or the
+     * installation type only offers the manual path.
      *
+     * @param problem why, or null when the manual path is the plan itself
+     * @param folder the folder that was opened for the operator, or null
+     * @param newFileName the new file's name when it stays in that folder
+     */
+    fun launchKeptRunning(problem: UpdateError?, folder: Path?, newFileName: String?) {
+        preparing = false
+        error = problem
+        launchFolder = folder?.toString()
+        launchFileName = newFileName
+        launchNotice = if (folder == null) {
+            null
+        } else if (check?.installedType() == PackageType.LINUX_APPIMAGE) {
+            UpdateLaunchNotice.APPIMAGE_MANUAL
+        } else {
+            UpdateLaunchNotice.MSI_MANUAL
+        }
+    }
+
+    /** The change log of the offered release, one section per version. */
+    val changeLog: List<UpdateSection>
+        get() = sectionsOf(check?.information()?.changeLog)
+
+    val knownBugs: List<UpdateSection>
+        get() = sectionsOf(check?.information()?.bugList)
+
+    private fun resetDownload() {
+        download = DownloadUiState.IDLE
+        downloadFileName = null
+        progress = null
+        error = null
+        downloadedFile = null
+        downloadedSha256 = null
+    }
+
+    /**
      * A row with nothing but a heading yields a section without lines rather than being
-     * dropped: the heading is the version, and a version that brought no listed change
-     * is still worth showing as released.
+     * dropped: the heading is the version, and a version without a listed change is still
+     * worth showing as released.
      */
     private fun sectionsOf(rows: List<Array<String>>?): List<UpdateSection> =
         rows.orEmpty()

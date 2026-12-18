@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kst4contest.controller.On4KstConnectionState
 import kst4contest.model.ThreadStateMessage
+import kst4contest.service.update.model.UpdateCheckResult
+import kst4contest.service.update.model.UpdateCheckState
 import java.util.Locale
 
 /**
@@ -267,4 +269,33 @@ class ThreadStatusButton(
         current()
         return true
     }
+}
+
+/**
+ * The update indicator as the status bar draws it.
+ *
+ * @param label the text, read inside the composition so it follows the language
+ * @param onClick opens the update window directly; there is no menu of its own
+ */
+data class UpdateNotice(val label: String, val onClick: () -> Unit)
+
+/**
+ * Whether the status bar shows the update indicator.
+ *
+ * Only for a newer release -- with a package to download or only a hint -- that the operator
+ * has not hidden for this session, and never while a connection is being made, held or
+ * re-established: mid contest the indicator is a distraction. No state yet counts as
+ * disconnected.
+ */
+fun updateIndicatorVisible(
+    result: UpdateCheckResult?,
+    dismissed: Boolean,
+    state: On4KstConnectionState?,
+): Boolean {
+    if (result == null || dismissed) {
+        return false
+    }
+    val newer = result.state() == UpdateCheckState.UPDATE_AVAILABLE ||
+        result.state() == UpdateCheckState.HINT_ONLY
+    return newer && state?.isConnectionAttemptActive() != true
 }

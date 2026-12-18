@@ -63,6 +63,11 @@ class NotificationTabState(
         { prefs.isNotify_bandUpgradePriorityBoostEnabled() },
     ) { prefs.setNotify_bandUpgradePriorityBoostEnabled(it) }
 
+    /** Whether the update check runs at startup; a manual check from the menu always works. */
+    var notify_checkForUpdatesOnStart: Boolean by draft.setting(
+        { prefs.isNotify_checkForUpdatesOnStart() },
+    ) { prefs.setNotify_checkForUpdatesOnStart(it) }
+
     private var dxClusterServerEnabled: Boolean by draft.setting(
         { prefs.isNotify_dxClusterServerEnabled() },
         effectKey = DX_CLUSTER_SERVER,

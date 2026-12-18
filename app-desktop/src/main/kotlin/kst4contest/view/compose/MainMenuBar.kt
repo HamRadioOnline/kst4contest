@@ -72,6 +72,9 @@ interface MainMenuActions {
     fun openOv3tDonationPage()
     fun contactAuthor()
     fun showAbout()
+
+    /** Starts a manual update check and opens the update window with its result. */
+    fun checkForUpdates()
 }
 
 /**

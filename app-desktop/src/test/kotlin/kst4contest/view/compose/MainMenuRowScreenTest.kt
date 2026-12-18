@@ -67,6 +67,7 @@ class MainMenuRowScreenTest {
         override fun openOv3tDonationPage() { calls += "openOv3tDonationPage" }
         override fun contactAuthor() { calls += "contactAuthor" }
         override fun showAbout() { calls += "showAbout" }
+        override fun checkForUpdates() { calls += "checkForUpdates" }
     }
 
     private val rowTag = "menu-row"

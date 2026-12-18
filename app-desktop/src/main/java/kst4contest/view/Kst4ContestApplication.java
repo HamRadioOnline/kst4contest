@@ -1758,6 +1758,9 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			connectionStateFeed.push(state, detail);
 		}
 
+		// Contest rule: no update download or launch while a connection is being made or held.
+		updateWindowState.setConnectionBusy(effectiveState.isConnectionAttemptActive());
+
 		logConnectionIndicatorTransition(effectiveState, stateDetail);
 	}
 
@@ -2128,9 +2131,8 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 	}
 
 	/**
-	 * The download service of the running update window, or null while none exists.
-	 * Task 12 of #61 creates the service and registers it through
-	 * {@link #setUpdateDownloadService}; {@link #shutdownRuntime()} cancels it.
+	 * The download service of this runtime, or null before {@link #startUpdateWork()} ran.
+	 * Registered through {@link #setUpdateDownloadService}; {@link #shutdownRuntime()} cancels it.
 	 */
 	private volatile kst4contest.service.update.UpdateDownloadService updateDownloadService;
 
@@ -2143,20 +2145,321 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 		this.updateDownloadService = service;
 	}
 
-	/** Closes the update check and cancels a running download; neither call blocks. */
+	/**
+	 * Closes the update check, cancels a running download, releases the listeners and stops
+	 * the update executor; nothing here blocks.
+	 */
 	private void cancelUpdateWork() {
 		try {
 			if (chatcontroller != null) {
 				chatcontroller.updateCheckService().close();
+				if (updateCheckListener != null) {
+					chatcontroller.updateCheckResult().removeListener(updateCheckListener);
+				}
 			}
 
 			kst4contest.service.update.UpdateDownloadService download = updateDownloadService;
 			if (download != null) {
 				download.cancel();
+				if (updateProgressListener != null) {
+					download.progress().removeListener(updateProgressListener);
+				}
+			}
+			updateCheckListener = null;
+			updateProgressListener = null;
+
+			java.util.concurrent.ExecutorService executor = updateExecutor;
+			if (executor != null) {
+				executor.shutdown();
 			}
 		} catch (RuntimeException e) {
 			LOGGER.log(Level.WARNING, "Could not stop the update work", e);
 		}
+	}
+
+	/*****************************************************
+	 * In-app update (#61): indicator, window and actions
+	 ****************************************************/
+
+	/** What the update window and the status bar indicator show; touched on the event thread only. */
+	private final kst4contest.view.compose.UpdateWindowState updateWindowState =
+			new kst4contest.view.compose.UpdateWindowState();
+
+	/**
+	 * The single daemon thread for every file operation of the update: clean-up, download and
+	 * hashing. One thread, so a clean-up can never run beside a download.
+	 */
+	private volatile java.util.concurrent.ExecutorService updateExecutor;
+
+	private volatile kst4contest.service.update.UpdateStorage updateStorage;
+
+	private volatile kst4contest.service.update.UpdateLauncher updateLauncher;
+
+	/** Bridges check results to the event thread; removed in {@link #cancelUpdateWork()}. */
+	private volatile Consumer<kst4contest.service.update.model.UpdateCheckResult> updateCheckListener;
+
+	/** Bridges download progress to the event thread; removed in {@link #cancelUpdateWork()}. */
+	private volatile Consumer<kst4contest.service.update.model.DownloadProgress> updateProgressListener;
+
+	/**
+	 * The newest progress not yet shown. Progress arrives per buffer; only one hand-over to the
+	 * event thread is pending at a time, and it shows whatever is newest when it runs.
+	 */
+	private final java.util.concurrent.atomic.AtomicReference<kst4contest.service.update.model.DownloadProgress>
+			pendingUpdateProgress = new java.util.concurrent.atomic.AtomicReference<>();
+
+	/**
+	 * Builds the download side of the update, bridges the check result and the progress to the
+	 * event thread and starts the startup check. Called once the first windows are up; returns
+	 * at once, because every step that touches a file or the network runs on the update
+	 * executor or the check service's own thread.
+	 */
+	private void startUpdateWork() {
+		try {
+			Path updatesDir = Path.of(ApplicationFileUtils.getFilePath(
+					ApplicationConstants.APPLICATION_NAME, "updates"));
+			kst4contest.service.update.BuildInfo buildInfo = kst4contest.service.update.BuildInfo.current();
+			java.time.Clock clock = java.time.Clock.systemUTC();
+
+			java.util.concurrent.ExecutorService executor =
+					java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+						Thread thread = new Thread(runnable, "update-download");
+						thread.setDaemon(true);
+						return thread;
+					});
+			java.net.http.HttpClient httpClient = java.net.http.HttpClient.newBuilder()
+					.followRedirects(java.net.http.HttpClient.Redirect.NEVER)
+					.connectTimeout(kst4contest.service.update.UpdateLimits.CONNECT_TIMEOUT)
+					.build();
+			kst4contest.service.update.UpdateHttp http = new kst4contest.service.update.UpdateHttp(httpClient,
+					kst4contest.service.update.UpdateDownloadPolicy.production(buildInfo.repository()),
+					buildInfo.userAgent());
+			kst4contest.service.update.UpdateStorage storage =
+					new kst4contest.service.update.UpdateStorage(updatesDir, clock);
+			kst4contest.service.update.UpdateDownloadService download =
+					new kst4contest.service.update.UpdateDownloadService(http, buildInfo, storage, executor, clock);
+
+			updateExecutor = executor;
+			updateStorage = storage;
+			updateLauncher = new kst4contest.service.update.UpdateLauncher(
+					kst4contest.service.update.ProcessStarter.system(),
+					new kst4contest.service.update.RuntimePackageTypeResolver(),
+					updatesDir, System::getenv, ProcessHandle.current().pid());
+			setUpdateDownloadService(download);
+
+			updateProgressListener = progress -> {
+				if (progress != null && pendingUpdateProgress.getAndSet(progress) == null) {
+					uiDispatcher.runOnUi(() -> {
+						kst4contest.service.update.model.DownloadProgress newest = pendingUpdateProgress.getAndSet(null);
+						if (newest != null) {
+							updateWindowState.downloadProgress(newest);
+						}
+					});
+				}
+			};
+			download.progress().addListener(updateProgressListener);
+
+			updateCheckListener = result -> {
+				if (result == null) {
+					return;
+				}
+				LOGGER.log(Level.INFO, "Update check: {0} from {1}, error {2}", new Object[] {
+						result.state(), result.source(), result.error().map(Enum::name).orElse("none") });
+				cleanUpAfterCheck(result);
+				uiDispatcher.runOnUi(() -> updateWindowState.applyCheck(result));
+			};
+			chatcontroller.updateCheckResult().addListener(updateCheckListener);
+
+			if (composeMainWindowState != null) {
+				composeMainWindowState.getSurroundings().setUpdate(updateWindowState);
+				composeMainWindowState.getSurroundings().setOpenUpdateWindow(() -> {
+					showUpdateWindow();
+					return kotlin.Unit.INSTANCE;
+				});
+			}
+
+			/*
+			 * Clean-up first, then the check, both off this thread: the executor runs the
+			 * clean-up, and checkOnStartup only hands the check to its own thread.
+			 */
+			final boolean checkOnStart = chatcontroller.getChatPreferences().isNotify_checkForUpdatesOnStart();
+			final kst4contest.service.update.UpdateCheckService checkService = chatcontroller.updateCheckService();
+			executor.execute(() -> {
+				storage.cleanUp(Optional.empty());
+				checkService.checkOnStartup(checkOnStart);
+			});
+		} catch (RuntimeException e) {
+			// The client must start even when the update machinery cannot be set up.
+			LOGGER.log(Level.WARNING, "Could not set up the update check", e);
+		}
+	}
+
+	/**
+	 * Keeps only the offered package in the updates folder once a check has an answer; runs on
+	 * the update executor, after any download that is still running.
+	 */
+	private void cleanUpAfterCheck(kst4contest.service.update.model.UpdateCheckResult result) {
+		Optional<String> keep;
+		switch (result.state()) {
+			case UPDATE_AVAILABLE -> keep = result.selectedPackage().map(
+					kst4contest.service.update.model.UpdatePackageInfo::fileName);
+			case UP_TO_DATE -> keep = Optional.empty();
+			default -> {
+				return;
+			}
+		}
+		kst4contest.service.update.UpdateStorage storage = updateStorage;
+		java.util.concurrent.ExecutorService executor = updateExecutor;
+		if (storage == null || executor == null) {
+			return;
+		}
+		try {
+			executor.execute(() -> storage.cleanUp(keep));
+		} catch (java.util.concurrent.RejectedExecutionException e) {
+			// Shutting down: nothing to clean any more.
+		}
+	}
+
+	/** Info -> "Check for updates...": a manual check, shown in the update window. */
+	void menuActionCheckForUpdates() {
+		showUpdateWindow();
+		if (chatcontroller != null) {
+			chatcontroller.updateCheckService().checkNow();
+		}
+	}
+
+	/** Opens the update window, or replaces the content of the open one and raises it. */
+	private void showUpdateWindow() {
+		double[] size = chatcontroller.getChatPreferences().getGUIstage_updateStage_SceneSizeHW();
+		kst4contest.view.compose.UpdateWindow.show(
+				updateWindowState,
+				kst4contest.service.update.BuildInfo.current().appVersion(),
+				new kst4contest.view.compose.UpdateWindowActions() {
+					@Override
+					public void download() {
+						startUpdateDownload();
+					}
+
+					@Override
+					public void cancelDownload() {
+						kst4contest.service.update.UpdateDownloadService service = updateDownloadService;
+						if (service != null) {
+							service.cancel();
+						}
+					}
+
+					@Override
+					public void exitAndUpdate() {
+						startUpdateExit();
+					}
+
+					@Override
+					public void openReleasePage() {
+						openUpdateReleasePage();
+					}
+				},
+				chatcontroller.getChatPreferences().isGUI_darkModeActive(),
+				SETTINGS_WINDOW_FONT_SIZE_SP,
+				paletteStore,
+				languageStore,
+				(float) size[0],
+				(float) size[1],
+				(width, height) -> {
+					size[0] = width;
+					size[1] = height;
+					return kotlin.Unit.INSTANCE;
+				});
+	}
+
+	/**
+	 * Downloads the package the check selected -- only that one, because the platform match
+	 * lives in that selection. Refused while the chat connection is busy.
+	 */
+	private void startUpdateDownload() {
+		kst4contest.service.update.UpdateDownloadService service = updateDownloadService;
+		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getCheck();
+		if (service == null || check == null || !updateWindowState.getActionsEnabled()
+				|| check.state() != kst4contest.service.update.model.UpdateCheckState.UPDATE_AVAILABLE) {
+			return;
+		}
+		Optional<kst4contest.service.update.model.UpdatePackageInfo> selected = check.selectedPackage();
+		if (selected.isEmpty()) {
+			return;
+		}
+
+		updateWindowState.downloadStarted();
+		pendingUpdateProgress.set(null);
+		service.download(selected.get(), check.information().getLatestSemanticVersionOnServer())
+				.whenComplete((result, problem) -> uiDispatcher.runOnUi(() ->
+						updateWindowState.downloadFinished(result != null ? result
+								: kst4contest.service.update.model.UpdateDownloadResult.failure(
+										kst4contest.service.update.model.UpdateError.IO))));
+	}
+
+	/**
+	 * "Exit now and update": hands the verified file to the launcher through the exit flow,
+	 * which prepares off the event thread and either exits or calls back here.
+	 */
+	private void startUpdateExit() {
+		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getCheck();
+		Path file = updateWindowState.getDownloadedFile();
+		String sha256 = updateWindowState.getDownloadedSha256();
+		kst4contest.service.update.UpdateLauncher launcher = updateLauncher;
+		if (check == null || file == null || sha256 == null || launcher == null
+				|| !updateWindowState.getActionsEnabled() || updateWindowState.getPreparing()) {
+			return;
+		}
+		kst4contest.service.update.model.PackageType installedType = check.installedType();
+
+		ApplicationRuntimeLauncher.exitApplicationForUpdate(
+				() -> {
+					uiDispatcher.runOnUi(updateWindowState::launchPreparing);
+					return launcher.prepare(installedType, file, sha256);
+				},
+				this::onUpdateKeptRunning);
+	}
+
+	/**
+	 * The application keeps running after "exit and update": a failed preparation, or a plan
+	 * that only points at a folder. A null plan means the preparation threw. The folder is
+	 * opened off the event thread, because {@code Desktop.open} may block.
+	 */
+	private void onUpdateKeptRunning(kst4contest.service.update.UpdateLaunchPlan plan) {
+		if (plan == null) {
+			updateWindowState.launchKeptRunning(kst4contest.service.update.model.UpdateError.IO, null, null);
+			return;
+		}
+		Path folder = plan.folderToOpen().orElse(null);
+		updateWindowState.launchKeptRunning(plan.error().orElse(null), folder, plan.newFileName().orElse(null));
+		if (folder != null) {
+			Thread opener = new Thread(() -> {
+				if (!ExternalDocuments.openFolder(folder)) {
+					LOGGER.log(Level.WARNING, "Could not open the update folder {0}", folder);
+				}
+			}, "update-open-folder");
+			opener.setDaemon(true);
+			opener.start();
+		}
+	}
+
+	/** The release page of the offered version, or the feed's own address without a semantic version. */
+	private void openUpdateReleasePage() {
+		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getCheck();
+		if (check == null || check.information() == null) {
+			return;
+		}
+		kst4contest.model.UpdateInformation information = check.information();
+		String address;
+		try {
+			address = information.hasSemanticVersion()
+					? kst4contest.service.update.BuildInfo.current()
+							.releasePageUrl(information.getLatestSemanticVersionOnServer()).toString()
+					: information.getLatestVersionPathOnWebserver();
+		} catch (RuntimeException e) {
+			LOGGER.log(Level.WARNING, "Could not build the release page address", e);
+			return;
+		}
+		ExternalDocuments.open(address);
 	}
 
 	/**
@@ -2348,6 +2651,11 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 		 ****************************************************************************/
 		openSettingsWindow();
 
+		/*
+		 * The update check, after the first windows: it never delays or interrupts the start,
+		 * and a failure only shows when the operator opens the update window.
+		 */
+		startUpdateWork();
 
 
 		//initialize the timeline

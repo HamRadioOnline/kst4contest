@@ -138,6 +138,7 @@ class DraftedSettingsTableTest {
         flag("band upgrade boost", { it.notification.notify_bandUpgradePriorityBoostEnabled }) { f, v ->
             f.notification.notify_bandUpgradePriorityBoostEnabled = v
         },
+        flag("check updates", { it.notification.notify_checkForUpdatesOnStart }) { f, v -> f.notification.notify_checkForUpdatesOnStart = v },
         Case("cluster server", { f -> f.notification.enableDxClusterServer(!f.notification.notify_dxClusterServerEnabled) },
             { it.prefs.isNotify_dxClusterServerEnabled() }),
         Case("cluster port", { f -> f.notification.commitDxClusterServerPort((f.notification.notify_dxclusterServerPort + 1).toString()) },

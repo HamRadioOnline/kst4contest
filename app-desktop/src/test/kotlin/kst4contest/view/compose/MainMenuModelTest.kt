@@ -40,6 +40,7 @@ class MainMenuModelTest {
         override fun openOv3tDonationPage() { calls += "openOv3tDonationPage" }
         override fun contactAuthor() { calls += "contactAuthor" }
         override fun showAbout() { calls += "showAbout" }
+        override fun checkForUpdates() { calls += "checkForUpdates" }
     }
 
     private fun model(
@@ -196,5 +197,29 @@ class MainMenuModelTest {
             entry.onClick()
             assertEquals("openSetupWizard", actions.calls.last())
         }
+    }
+
+    @Test
+    fun theInfoMenuOffersTheUpdateCheckBeforeAbout() {
+        val actions = RecordingActions()
+        val info = model(actions = actions).single { it.title == "Info" }
+        val labels = labels(info)
+
+        assertTrue(labels.contains("Check for updates..."), "the Info menu lacks the update check: $labels")
+        assertEquals(labels.size - 2, labels.indexOf("Check for updates..."), "it sits just above About")
+        val separatorAt = info.entries.indexOf(MenuEntry.Separator)
+        assertEquals(separatorAt - 1, info.entries.indexOfFirst { it is MenuEntry.Item && it.label == "Check for updates..." })
+
+        items(info).single { it.label == "Check for updates..." }.onClick()
+        assertEquals("checkForUpdates", actions.calls.last())
+    }
+
+    @Test
+    fun theUpdateCheckIsTranslatedInGermanAndEnglish() {
+        val english = Translations.BY_LANGUAGE.getValue("en")
+        val german = Translations.BY_LANGUAGE.getValue("de")
+
+        assertEquals("Check for updates...", english["menu.checkForUpdates"])
+        assertEquals("Nach Updates suchen...", german["menu.checkForUpdates"])
     }
 }

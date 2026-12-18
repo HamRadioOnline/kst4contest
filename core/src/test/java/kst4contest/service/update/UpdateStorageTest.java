@@ -77,6 +77,28 @@ class UpdateStorageTest {
     }
 
     @Test
+    void cleanUpLeavesFeedCacheCheckTimeAndLogs() throws Exception {
+        UpdateStorage s = storage();
+        Path updates = dir.resolve("updates");
+        Files.createDirectories(updates);
+        Path feed = Files.write(updates.resolve("kst4ContestVersionInfo.xml"), new byte[]{1});
+        Path sig = Files.write(updates.resolve("kst4ContestVersionInfo.xml.sig"), new byte[]{1});
+        Path lastCheck = Files.write(updates.resolve("last-check"), new byte[]{1});
+        Path msiLog = Files.write(updates.resolve("kst4contest-msi-install.log"), new byte[]{1});
+        Path appImage = Files.write(updates.resolve("KST4Contest-1.49.0-x86_64.AppImage"), new byte[]{1});
+        Path dmg = Files.write(updates.resolve("KST4Contest-1.49.0-arm64.dmg"), new byte[]{1});
+
+        s.cleanUp(Optional.empty());
+
+        assertTrue(Files.exists(feed), "the feed cache lives in the same folder");
+        assertTrue(Files.exists(sig));
+        assertTrue(Files.exists(lastCheck), "the check rhythm lives in the same folder");
+        assertTrue(Files.exists(msiLog), "the installer log must survive the next start");
+        assertFalse(Files.exists(appImage));
+        assertFalse(Files.exists(dmg));
+    }
+
+    @Test
     void oldTempFilesRemoved() throws Exception {
         UpdateStorage s = storage();
         Path old = s.newTempFile();
