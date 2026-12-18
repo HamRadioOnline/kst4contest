@@ -2388,10 +2388,19 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 				(float) size[0],
 				(float) size[1],
 				(width, height) -> {
-					size[0] = width;
-					size[1] = height;
+					storeUpdateWindowSize(size, width, height, this::requestLayoutSave);
 					return kotlin.Unit.INSTANCE;
 				});
+	}
+
+	/**
+	 * Stores the update window's new size in the preferences array and asks for a layout
+	 * save, like every other window does on resize.
+	 */
+	static void storeUpdateWindowSize(double[] size, float width, float height, Runnable save) {
+		size[0] = width;
+		size[1] = height;
+		save.run();
 	}
 
 	/**
