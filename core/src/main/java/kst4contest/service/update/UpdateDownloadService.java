@@ -289,8 +289,15 @@ public final class UpdateDownloadService {
         Set<String> hashes = new HashSet<>();
         for (String line : new String(sums, StandardCharsets.UTF_8).split("\n")) {
             String clean = line.endsWith("\r") ? line.substring(0, line.length() - 1) : line;
+            if (clean.isEmpty()) {
+                continue;
+            }
             Matcher m = SUMS_LINE.matcher(clean);
-            if (m.matches() && m.group(2).equals(fileName)) {
+            if (!m.matches()) {
+                // The release job writes nothing else: a stray line means a list it did not write.
+                throw new Failure(UpdateError.CHECKSUM_MISSING);
+            }
+            if (m.group(2).equals(fileName)) {
                 hashes.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
             }
         }

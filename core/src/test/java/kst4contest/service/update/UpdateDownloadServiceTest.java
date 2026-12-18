@@ -306,6 +306,29 @@ class UpdateDownloadServiceTest {
     }
 
     @Test
+    void malformedLineInTheSumsRejectsTheWholeList() throws Exception {
+        serve(PKG_PATH, payload);
+        serveSums(bytes(sumsLine(hex(payload), FILE) + "this is not a checksum line\n"));
+        assertFailed(UpdateError.CHECKSUM_MISSING, run(service()));
+        assertEquals(0, packageRequests());
+        assertEquals(Optional.empty(), service().expectedSha256(VERSION, FILE));
+    }
+
+    @Test
+    void shortHashLineRejectsTheWholeList() throws Exception {
+        serve(PKG_PATH, payload);
+        serveSums(bytes("abc  other.msi\n" + sumsLine(hex(payload), FILE)));
+        assertFailed(UpdateError.CHECKSUM_MISSING, run(service()));
+    }
+
+    @Test
+    void blankLinesInTheSumsAreAllowed() throws Exception {
+        serve(PKG_PATH, payload);
+        serveSums(bytes("\n" + sumsLine(hex(payload), FILE) + "\r\n\n"));
+        assertTrue(run(service()).ok());
+    }
+
+    @Test
     void oversizedSumsAreRejected() throws Exception {
         serve(PKG_PATH, payload);
         serveSums(new byte[(int) UpdateLimits.MAX_CHECKSUMS_BYTES + 1]);
