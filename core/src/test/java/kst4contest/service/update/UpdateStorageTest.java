@@ -117,7 +117,7 @@ class UpdateStorageTest {
         UpdateStorage s = storage();
         Path keep = s.target("KST4Contest-1.50.0.msi");
         Path other = s.target("KST4Contest-1.49.0.msi");
-        Files.write(keep, new byte[]{1});
+        oldPackage(keep, new byte[]{1});   // old: only the name may keep it, not the grace time
         oldPackage(other, new byte[]{2});
         Path freshTemp = s.newTempFile();
         s.tryLock().orElseThrow().close();
