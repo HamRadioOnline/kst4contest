@@ -136,11 +136,18 @@ Im Deploy-Skript `/srv/scripts/deploy-kst4contest-website.sh` läuft der Bau als
 die Signierzeilen folgen **nach dem Website-Bau** und **vor** der Synchronisation nach
 `/srv/www/kst4contest/current`, im Checkout-Wurzelverzeichnis `/srv/git/kst4contest`.
 Signiert wird nicht in `website/_site`, denn dort darf `kst4c-build` schreiben und könnte
-symbolische Links anlegen, über die der Deploy-Benutzer fremde Dateien überschriebe. Der
-Deploy-Benutzer kopiert die Ausgabe deshalb in ein Staging-Verzeichnis, das `mktemp -d` für ihn
-allein anlegt (Eigentümer Deploy-Benutzer, Modus 0700); daher hat er dort Schreibrecht und sonst
-niemand. Enthält die Kopie einen symbolischen Link, bricht das Deploy ab. Signiert wird in der
-Kopie, und synchronisiert wird aus `$STAGE/` statt aus `website/_site/`. Das Signierskript lehnt
+symbolische Links anlegen, über die der Deploy-Benutzer fremde Dateien überschriebe. Die Ausgabe
+kommt deshalb in ein Staging-Verzeichnis, das `mktemp -d` allein für den Deploy-Benutzer anlegt;
+daher hat er dort Schreibrecht und sonst niemand. Gelesen wird die Ausgabe dabei nicht vom
+Deploy-Benutzer, sondern von `kst4c-build` selbst: er packt sie als tar-Archiv in eine zweite
+temporäre Datei außerhalb von `$STAGE`. So erreicht ein Link oder ein während des Kopierens
+ausgetauschtes Verzeichnis nur, was `kst4c-build` ohnehin lesen darf. Ist `website/_site` selbst
+ein symbolischer Link oder enthält das Archiv etwas anderes als reguläre Dateien und
+Verzeichnisse (etwa symbolische oder harte Links), bricht das Deploy ab. Der Deploy-Benutzer
+entpackt das Archiv ohne Eigentümer und Rechte aus dem Archiv, prüft die Kopie noch einmal auf
+symbolische Links und setzt `$STAGE` auf 0755, weil `mktemp -d` 0700 anlegt und `rsync -a` diesen
+Modus sonst ins Webverzeichnis trüge. Signiert wird in der Kopie, und synchronisiert wird aus
+`$STAGE/` statt aus `website/_site/`. Das Signierskript lehnt
 zusätzlich selbst eine Datei oder `.sig` ab, die ein symbolischer Link ist, und ersetzt die `.sig`
 per `mv`, statt durch sie hindurchzuschreiben:
 
@@ -149,11 +156,24 @@ per `mv`, statt durch sie hindurchzuschreiben:
 runuser -u kst4c-build -- sh -c 'cd website && npm ci && npm run build && npm run validate:version-info'
 
 # Never sign inside website/_site: kst4c-build can write there and could plant links.
-# Copy the output into a staging directory only the deploy user owns (mktemp -d: mode 0700),
-# refuse any symbolic link in the copy, sign there and synchronise from there.
+# Stage the output in a directory only the deploy user owns, sign there and synchronise from there.
 STAGE="$(mktemp -d /var/tmp/kst4c-site.XXXXXX)"
-trap 'rm -rf -- "$STAGE"' EXIT
-cp -R -P website/_site/. "$STAGE/"
+TAR="$(mktemp /var/tmp/kst4c-site.XXXXXX.tar)"   # outside $STAGE, so it is never synchronised
+trap 'rm -rf -- "$STAGE" "$TAR"' EXIT
+if [ ! -d website/_site ] || [ -L website/_site ]; then
+    echo "ERROR: website/_site is missing or a symbolic link; deploy aborted" >&2
+    exit 1
+fi
+# The build user reads its own output: the deploy user never reads a tree kst4c-build can change.
+runuser -u kst4c-build -- tar -C website/_site -cf - . > "$TAR"
+# Only regular files and directories: refuse symbolic links, hard links and anything else.
+if tar -tvf "$TAR" | grep -q '^[^-d]'; then
+    echo "ERROR: the website output contains a link or special file; deploy aborted" >&2
+    exit 1
+fi
+tar -xf "$TAR" -C "$STAGE" --no-same-owner --no-same-permissions
+chmod 0755 "$STAGE"   # mktemp -d made it 0700; rsync -a would carry that to the docroot
+# Second guard on the extracted copy.
 if [ -n "$(find "$STAGE" -type l -print -quit)" ]; then
     echo "ERROR: the website output contains a symbolic link; deploy aborted" >&2
     exit 1

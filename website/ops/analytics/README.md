@@ -941,10 +941,16 @@ Signing lines. `/srv/scripts/deploy-kst4contest-website.sh` runs the build as `k
 signing lines follow after the Eleventy build and before the synchronisation to
 `/srv/www/kst4contest/current`, in the checkout root `/srv/git/kst4contest`. Signing never happens
 in `website/_site`: `kst4c-build` can write there and could plant symbolic links through which the
-deploy user would overwrite other files. The deploy user therefore copies the output into a
-staging directory that `mktemp -d` creates for it alone (owner deploy user, mode 0700), so it has
-write access there and nobody else has. If the copy contains a symbolic link, the deploy aborts.
-Signing happens in the copy, and the synchronisation reads `$STAGE/` instead of `website/_site/`.
+deploy user would overwrite other files. The output therefore goes into a staging directory that
+`mktemp -d` creates for the deploy user alone, so it has write access there and nobody else has.
+The deploy user does not read the output itself: `kst4c-build` packs it into a tar archive in a
+second temp file outside `$STAGE`. A link, or a directory swapped during the copy, then reaches
+only what `kst4c-build` may read anyway. If `website/_site` itself is a symbolic link, or the
+archive holds anything but regular files and directories (such as symbolic or hard links), the
+deploy aborts. The deploy user extracts the archive without its owners and permissions, checks the
+copy for symbolic links once more and sets `$STAGE` to 0755, because `mktemp -d` creates it 0700
+and `rsync -a` would carry that mode to the docroot. Signing happens in the copy, and the
+synchronisation reads `$STAGE/` instead of `website/_site/`.
 The signing script itself also refuses a file or `.sig` that is a symbolic link and replaces the
 `.sig` with `mv` instead of writing through it:
 
@@ -953,11 +959,24 @@ The signing script itself also refuses a file or `.sig` that is a symbolic link 
 runuser -u kst4c-build -- sh -c 'cd website && npm ci && npm run build && npm run validate:version-info'
 
 # Never sign inside website/_site: kst4c-build can write there and could plant links.
-# Copy the output into a staging directory only the deploy user owns (mktemp -d: mode 0700),
-# refuse any symbolic link in the copy, sign there and synchronise from there.
+# Stage the output in a directory only the deploy user owns, sign there and synchronise from there.
 STAGE="$(mktemp -d /var/tmp/kst4c-site.XXXXXX)"
-trap 'rm -rf -- "$STAGE"' EXIT
-cp -R -P website/_site/. "$STAGE/"
+TAR="$(mktemp /var/tmp/kst4c-site.XXXXXX.tar)"   # outside $STAGE, so it is never synchronised
+trap 'rm -rf -- "$STAGE" "$TAR"' EXIT
+if [ ! -d website/_site ] || [ -L website/_site ]; then
+    echo "ERROR: website/_site is missing or a symbolic link; deploy aborted" >&2
+    exit 1
+fi
+# The build user reads its own output: the deploy user never reads a tree kst4c-build can change.
+runuser -u kst4c-build -- tar -C website/_site -cf - . > "$TAR"
+# Only regular files and directories: refuse symbolic links, hard links and anything else.
+if tar -tvf "$TAR" | grep -q '^[^-d]'; then
+    echo "ERROR: the website output contains a link or special file; deploy aborted" >&2
+    exit 1
+fi
+tar -xf "$TAR" -C "$STAGE" --no-same-owner --no-same-permissions
+chmod 0755 "$STAGE"   # mktemp -d made it 0700; rsync -a would carry that to the docroot
+# Second guard on the extracted copy.
 if [ -n "$(find "$STAGE" -type l -print -quit)" ]; then
     echo "ERROR: the website output contains a symbolic link; deploy aborted" >&2
     exit 1
@@ -1009,8 +1028,9 @@ templates. The production checkout is `/srv/git/kst4contest`. A root cron job
 runs `/srv/scripts/deploy-kst4contest-website.sh` every five minutes. It fetches
 Git, resets the checkout to `origin/main`, runs `npm ci`, builds the Eleventy
 website and validates VersionInfo as the unprivileged build user (see "Update
-feed signature"), copies the output into a staging directory owned by the deploy
-user, refuses symbolic links there, signs the feed in that copy, synchronises it to
+feed signature"), has the build user pack the output into an archive, extracts it into
+a staging directory owned by the deploy user after refusing links, signs the feed in that copy,
+synchronises it to
 `/srv/www/kst4contest/current` and finally restores the ownership expected by
 Nginx.
 
