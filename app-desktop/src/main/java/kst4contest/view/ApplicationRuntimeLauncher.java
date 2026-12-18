@@ -5,7 +5,14 @@ import kst4contest.controller.OperatorProfilePaths;
 import kst4contest.controller.OperatorProfileStore;
 import kst4contest.model.OperatorProfile;
 import kst4contest.model.OperatorProfileSelection;
+import kst4contest.observe.UiDispatcher;
+import kst4contest.service.update.UpdateLaunchPlan;
+import kst4contest.view.compose.SettingsWindow;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -74,6 +81,146 @@ public final class ApplicationRuntimeLauncher {
         }
 
         System.exit(0);
+    }
+
+    /** Returned by {@link #runUpdateExit} when the application did not exit. */
+    static final int UPDATE_NOT_EXITED = -1;
+
+    /** Exit code when the follow-up process of an update could not be started. */
+    static final int UPDATE_LAUNCH_FAILED_EXIT_CODE = 2;
+
+    /** Guards against a second click while an update exit is already under way. */
+    private static final AtomicBoolean UPDATE_EXIT_IN_PROGRESS = new AtomicBoolean(false);
+
+    /**
+     * Shuts the application down for an update and hands over to the installer.
+     *
+     * <p>Must be called on the event thread. Pending settings edits are settled first,
+     * then the operator is asked once more when a chat connection exists (the same
+     * question as the normal exit). {@code prepare} then runs on a worker thread, never
+     * on the event thread, because it hashes and copies files. Only when it succeeded and
+     * the plan exits the application does the shutdown run, on the event thread like
+     * {@link #exitApplication()}.</p>
+     *
+     * @param prepare prepares the launch; may block
+     * @param onNoExit called on the event thread when the application keeps running: the
+     *                 plan failed ({@code ok()} false), the plan is fine but does not exit
+     *                 ({@code exitsApplication()} false, so the UI shows its hint), or
+     *                 {@code prepare} threw. In the last case the argument is {@code null}.
+     */
+    public static void exitApplicationForUpdate(final Supplier<UpdateLaunchPlan> prepare,
+                                                final Consumer<UpdateLaunchPlan> onNoExit) {
+
+        if (!UPDATE_EXIT_IN_PROGRESS.compareAndSet(false, true)) {
+            return;
+        }
+
+        final Consumer<UpdateLaunchPlan> release = plan -> {
+            UPDATE_EXIT_IN_PROGRESS.set(false);
+            onNoExit.accept(plan);
+        };
+
+        SettingsWindow.settleThen(() -> {
+            Kst4ContestApplication runtime = currentRuntime;
+
+            if (runtime != null && !runtime.confirmQuitWhenConnected()) {
+                UPDATE_EXIT_IN_PROGRESS.set(false);
+                return;
+            }
+
+            startPrepareWorker(prepare, release, new AwtUiDispatcher());
+        });
+    }
+
+    /** Runs {@code prepare} off the event thread and continues on it. */
+    private static void startPrepareWorker(final Supplier<UpdateLaunchPlan> prepare,
+                                           final Consumer<UpdateLaunchPlan> onNoExit,
+                                           final UiDispatcher ui) {
+
+        Thread worker = new Thread(() -> {
+            UpdateLaunchPlan prepared = null;
+            Throwable problem = null;
+
+            try {
+                prepared = prepare.get();
+            } catch (Throwable t) {
+                problem = t;
+            }
+
+            final UpdateLaunchPlan plan = prepared;
+            final Throwable failure = problem;
+
+            ui.runOnUi(() -> runUpdateExit(
+                    () -> {
+                        if (failure instanceof RuntimeException re) {
+                            throw re;
+                        }
+                        if (failure != null) {
+                            throw new IllegalStateException(failure);
+                        }
+                        return plan;
+                    },
+                    onNoExit,
+                    ApplicationRuntimeLauncher::shutdownCurrentRuntime,
+                    System::exit));
+        }, "update-prepare");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private static void shutdownCurrentRuntime() {
+        if (currentRuntime != null) {
+            currentRuntime.shutdownRuntime();
+        }
+    }
+
+    /**
+     * The ordered steps of an update exit, without threads or dialogs, so the order can be
+     * tested: prepare, shut down, launch, exit.
+     *
+     * @param prepare  yields the plan; a throw or a null result counts as a failure
+     * @param onNoExit called instead of exiting; gets {@code null} when {@code prepare} failed
+     * @param shutdown releases the runtime's resources
+     * @param exit     terminates the process with the given code
+     * @return the exit code passed to {@code exit}, or {@link #UPDATE_NOT_EXITED}
+     */
+    static int runUpdateExit(final Supplier<UpdateLaunchPlan> prepare,
+                             final Consumer<UpdateLaunchPlan> onNoExit,
+                             final Runnable shutdown,
+                             final IntConsumer exit) {
+
+        UpdateLaunchPlan plan = null;
+
+        try {
+            plan = prepare.get();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Preparing the update failed", e);
+        }
+
+        if (plan == null || !plan.ok() || !plan.exitsApplication()) {
+            onNoExit.accept(plan);
+            return UPDATE_NOT_EXITED;
+        }
+
+        try {
+            shutdown.run();
+        } catch (RuntimeException e) {
+            // The process ends anyway; the launch must not depend on a clean teardown.
+            LOGGER.log(Level.WARNING, "Shutdown before the update was incomplete", e);
+        }
+
+        int code = 0;
+
+        try {
+            plan.launchAfterShutdown();
+        } catch (java.io.IOException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Could not start the update", e);
+            System.err.println("KST4Contest could not start the update: " + e.getMessage());
+            code = UPDATE_LAUNCH_FAILED_EXIT_CODE;
+        }
+
+        exit.accept(code);
+        return code;
     }
 
     /** Asks the next runtime start to show the setup wizard. */

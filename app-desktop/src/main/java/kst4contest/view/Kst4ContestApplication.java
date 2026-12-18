@@ -2074,6 +2074,12 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 
 		LOGGER.info("Application is shutting down and closing all resources");
 
+		/*
+		 * Update service and a running download stop first, so neither writes or reports
+		 * while the rest is torn down. Both calls return at once and wait for nothing.
+		 */
+		cancelUpdateWork();
+
 		if (layoutAutosave != null) {
 			// Flush before cancelling, otherwise a pending debounced write would either
 			// be lost or land after a profile switch.
@@ -2120,6 +2126,38 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 		}
 		chatcontroller.getMessageHistoryRecorder().close();
 		closeFileLogging();
+	}
+
+	/**
+	 * The download service of the running update window, or null while none exists.
+	 * Task 12 of #61 creates the service and registers it through
+	 * {@link #setUpdateDownloadService}; {@link #shutdownRuntime()} cancels it.
+	 */
+	private volatile kst4contest.service.update.UpdateDownloadService updateDownloadService;
+
+	/**
+	 * Registers the download service that {@link #shutdownRuntime()} has to cancel.
+	 *
+	 * @param service the service, or null once it is gone
+	 */
+	void setUpdateDownloadService(kst4contest.service.update.UpdateDownloadService service) {
+		this.updateDownloadService = service;
+	}
+
+	/** Closes the update check and cancels a running download; neither call blocks. */
+	private void cancelUpdateWork() {
+		try {
+			if (chatcontroller != null) {
+				chatcontroller.updateCheckService().close();
+			}
+
+			kst4contest.service.update.UpdateDownloadService download = updateDownloadService;
+			if (download != null) {
+				download.cancel();
+			}
+		} catch (RuntimeException e) {
+			LOGGER.log(Level.WARNING, "Could not stop the update work", e);
+		}
 	}
 
 	/**
@@ -2299,14 +2337,6 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 		 * just finished building.
 		 */
 		openComposeMainWindowIfRequested();
-
-		/**
-		 * Window updates
-		 *
-		 * Compose now; see openUpdateWindowIfAvailable and
-		 * kst4contest.view.compose.UpdateWindow.
-		 */
-		openUpdateWindowIfAvailable();
 
 		/*****************************************************************************
 		 *
@@ -2510,22 +2540,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 
 	/** Asks whether to quit, and quits on yes. */
 	private void confirmAndExit() {
-		/*
-		 * ConfirmKind.YES and not the default: the JavaFX dialog used ButtonType.YES here,
-		 * and JavaFX ordered YES ahead of CANCEL on Linux and Windows but behind it on
-		 * macOS. The profile-switch confirmation used OK_DONE and orders the other way on
-		 * Linux, so the two genuinely differ.
-		 */
-		boolean quit = ComposeAlert.confirm(
-				kst4contest.view.i18n.CurrentStrings.get().getAlertQuitTitle(),
-				null,
-				kst4contest.view.i18n.CurrentStrings.get().getAlertQuitQuestion(),
-				kst4contest.view.i18n.CurrentStrings.get().getDialogYes(),
-				kst4contest.view.i18n.CurrentStrings.get().getDialogCancel(),
-				chatcontroller.getChatPreferences().isGUI_darkModeActive(),
-				ConfirmKind.YES);
-
-		if (quit) {
+		if (askQuit()) {
 			System.out.println("closewindowevent: exiting the application");
 
 			// Routed through the launcher so the runtime that is actually live
@@ -2533,6 +2548,42 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			// instance JavaFX would call stop() on.
 			ApplicationRuntimeLauncher.exitApplication();
 		}
+	}
+
+	/**
+	 * The quit confirmation, shared by the normal exit and the exit for an update.
+	 *
+	 * @return true if the operator agreed to quit
+	 */
+	private boolean askQuit() {
+		/*
+		 * ConfirmKind.YES and not the default: the JavaFX dialog used ButtonType.YES here,
+		 * and JavaFX ordered YES ahead of CANCEL on Linux and Windows but behind it on
+		 * macOS. The profile-switch confirmation used OK_DONE and orders the other way on
+		 * Linux, so the two genuinely differ.
+		 */
+		return ComposeAlert.confirm(
+				kst4contest.view.i18n.CurrentStrings.get().getAlertQuitTitle(),
+				null,
+				kst4contest.view.i18n.CurrentStrings.get().getAlertQuitQuestion(),
+				kst4contest.view.i18n.CurrentStrings.get().getDialogYes(),
+				kst4contest.view.i18n.CurrentStrings.get().getDialogCancel(),
+				chatcontroller.getChatPreferences().isGUI_darkModeActive(),
+				ConfirmKind.YES);
+	}
+
+	/**
+	 * Confirmation for the exit that an update needs: asked only while a chat connection
+	 * exists, with the same dialog as the normal exit. Blocks in a nested event loop like
+	 * that dialog does, so call it on the event thread only.
+	 *
+	 * @return true if the application may be closed now
+	 */
+	boolean confirmQuitWhenConnected() {
+		if (chatcontroller == null || !chatcontroller.isConnectedAndLoggedIn()) {
+			return true;
+		}
+		return askQuit();
 	}
 
 	/**
@@ -3883,50 +3934,6 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 					requestLayoutSave();
 					return kotlin.Unit.INSTANCE;
 				});
-	}
-
-	/**
-	 * Opens the update window when the server carries a newer release.
-	 *
-	 * The decision itself lives in UpdateWindowState and is covered by tests; what
-	 * stays here is reaching the system browser, which is the host application's
-	 * business.
-	 */
-	private void openUpdateWindowIfAvailable() {
-
-		try {
-			kst4contest.service.update.model.UpdateCheckResult checkResult =
-					chatcontroller.updateCheckResult().get();
-			UpdateWindowState updateState = new UpdateWindowState(
-					checkResult == null ? null : checkResult.information(),
-					ApplicationConstants.APPLICATION_CURRENT_VERSION,
-					ApplicationConstants.APPLICATION_CURRENTVERSIONNUMBER);
-
-			if (!updateState.getUpdateAvailable()) {
-				return;
-			}
-
-			UpdateWindow.show(
-					updateState,
-					chatcontroller.getChatPreferences().isGUI_darkModeActive(),
-					SETTINGS_WINDOW_FONT_SIZE_SP,
-					paletteStore,
-					languageStore,
-					(float) chatcontroller.getChatPreferences().getGUIstage_updateStage_SceneSizeHW()[0],
-					(float) chatcontroller.getChatPreferences().getGUIstage_updateStage_SceneSizeHW()[1],
-					address -> ExternalDocuments.open(address),
-					(width, height) -> {
-						chatcontroller.getChatPreferences().getGUIstage_updateStage_SceneSizeHW()[0] = width;
-						chatcontroller.getChatPreferences().getGUIstage_updateStage_SceneSizeHW()[1] = height;
-						requestLayoutSave();
-						return kotlin.Unit.INSTANCE;
-					});
-		} catch (Exception updateProblem) {
-			// The client must start even when the update service is unreachable.
-			System.out.println("[KST4ContestApp, ERROR]: Problem on Updateservice! "
-					+ updateProblem.getMessage());
-			updateProblem.printStackTrace();
-		}
 	}
 
 	/**
