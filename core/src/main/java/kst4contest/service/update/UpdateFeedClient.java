@@ -158,7 +158,7 @@ public final class UpdateFeedClient implements FeedSource {
     private byte[] download(URI uri, long maxBytes) throws IOException {
         HttpResponse<InputStream> response = http.get(uri, connectTimeout);
         try (InputStream in = response.body()) {
-            return UpdateHttp.readLimited(in, maxBytes);
+            return http.readBody(in, maxBytes);
         }
     }
 

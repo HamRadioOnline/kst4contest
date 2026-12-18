@@ -8,11 +8,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * GET requests for the update: redirects are followed here, one hop at a time, so that
@@ -24,15 +28,22 @@ public final class UpdateHttp {
     private final HttpClient client;
     private final UpdateDownloadPolicy policy;
     private final String userAgent;
+    private final Duration stallTimeout;
 
     /** @param client must not follow redirects itself */
     public UpdateHttp(HttpClient client, UpdateDownloadPolicy policy, String userAgent) {
+        this(client, policy, userAgent, UpdateLimits.STALL_TIMEOUT);
+    }
+
+    /** Like the public constructor with a custom stall limit; visible for tests. */
+    UpdateHttp(HttpClient client, UpdateDownloadPolicy policy, String userAgent, Duration stallTimeout) {
         if (client.followRedirects() != HttpClient.Redirect.NEVER) {
             throw new IllegalArgumentException("HttpClient must use Redirect.NEVER");
         }
         this.client = client;
         this.policy = policy;
         this.userAgent = userAgent;
+        this.stallTimeout = stallTimeout;
     }
 
     /**
@@ -86,6 +97,61 @@ public final class UpdateHttp {
         return out.toByteArray();
     }
 
+    /**
+     * Like {@link #readLimited} but aborts when no byte arrives within the stall limit: a watchdog closes the
+     * stream, the blocked read fails and the call throws {@link UpdateError#TIMEOUT}. The watchdog thread is
+     * gone when this method returns.
+     */
+    public byte[] readBody(InputStream in, long maxBytes) throws IOException {
+        long stallNanos = stallTimeout.toNanos();
+        long[] lastProgress = {System.nanoTime()};
+        AtomicBoolean stalled = new AtomicBoolean();
+        ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "update-stall-watchdog");
+            t.setDaemon(true);
+            return t;
+        });
+        long checkMillis = Math.max(1, stallTimeout.toMillis() / 4);
+        watchdog.scheduleWithFixedDelay(() -> {
+            long idle;
+            synchronized (lastProgress) {
+                idle = System.nanoTime() - lastProgress[0];
+            }
+            if (idle >= stallNanos && stalled.compareAndSet(false, true)) {
+                closeQuietly(in);
+            }
+        }, checkMillis, checkMillis, TimeUnit.MILLISECONDS);
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int n;
+            while ((n = in.read(buffer)) != -1) {
+                synchronized (lastProgress) {
+                    lastProgress[0] = System.nanoTime();
+                }
+                total += n;
+                if (total > maxBytes) {
+                    throw new UpdateHttpException(UpdateError.TOO_LARGE, "Response exceeds " + maxBytes + " bytes");
+                }
+                out.write(buffer, 0, n);
+            }
+            if (stalled.get()) {
+                throw new UpdateHttpException(UpdateError.TIMEOUT, "Body stalled");
+            }
+            return out.toByteArray();
+        } catch (UpdateHttpException e) {
+            throw e;
+        } catch (IOException e) {
+            if (stalled.get()) {
+                throw new UpdateHttpException(UpdateError.TIMEOUT, "Body stalled", e);
+            }
+            throw new UpdateHttpException(UpdateError.NETWORK, "Network error: " + e.getMessage(), e);
+        } finally {
+            watchdog.shutdownNow();
+        }
+    }
+
     private HttpResponse<InputStream> send(URI uri, Duration connectTimeout) throws IOException {
         // The request timeout only bounds the wait for the response headers; the body is never covered by it.
         HttpRequest request = HttpRequest.newBuilder(uri)
@@ -95,8 +161,8 @@ public final class UpdateHttp {
                 .build();
         try {
             return client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-        } catch (HttpConnectTimeoutException e) {
-            throw new UpdateHttpException(UpdateError.TIMEOUT, "Connect timeout", e);
+        } catch (HttpTimeoutException e) {
+            throw new UpdateHttpException(UpdateError.TIMEOUT, "Timeout waiting for response", e);
         } catch (IOException e) {
             throw new UpdateHttpException(UpdateError.NETWORK, "Network error: " + e.getMessage(), e);
         } catch (InterruptedException e) {

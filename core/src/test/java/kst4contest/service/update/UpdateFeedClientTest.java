@@ -35,11 +35,18 @@ class UpdateFeedClientTest {
         final int status;
         final byte[] body;
         final long delayMillis;
+        /** Pause after the headers were sent and flushed, before the body. */
+        final long bodyStallMillis;
 
         Reply(int status, byte[] body, long delayMillis) {
+            this(status, body, delayMillis, 0);
+        }
+
+        Reply(int status, byte[] body, long delayMillis, long bodyStallMillis) {
             this.status = status;
             this.body = body;
             this.delayMillis = delayMillis;
+            this.bodyStallMillis = bodyStallMillis;
         }
     }
 
@@ -71,17 +78,24 @@ class UpdateFeedClientTest {
                 try {
                     ex.sendResponseHeaders(r.status, r.body.length == 0 ? -1 : r.body.length);
                     if (r.body.length > 0) {
-                        ex.getResponseBody().write(r.body);
+                        // first byte goes out (with the headers) before the stall
+                        ex.getResponseBody().write(r.body, 0, 1);
+                        ex.getResponseBody().flush();
+                        if (r.bodyStallMillis > 0) {
+                            Thread.sleep(r.bodyStallMillis);
+                        }
+                        ex.getResponseBody().write(r.body, 1, r.body.length - 1);
                     }
-                } catch (java.io.IOException ignored) {
+                } catch (java.io.IOException | InterruptedException ignored) {
                     // client gave up
                 }
             }
             ex.close();
         });
+        server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
         http = new UpdateHttp(HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build(),
-                UpdateDownloadPolicy.forTestHost(REPO, "127.0.0.1", port), "KST4Contest/1.50.0-test");
+                UpdateDownloadPolicy.forTestHost(REPO, "127.0.0.1", port), "KST4Contest/1.50.0-test", Duration.ofMillis(400));
         cache = dir.resolve("cache").resolve("kst4ContestVersionInfo.xml");
         Files.createDirectories(cache.getParent());
     }
@@ -89,6 +103,7 @@ class UpdateFeedClientTest {
     @AfterEach
     void stop() {
         server.stop(0);
+        ((java.util.concurrent.ExecutorService) server.getExecutor()).shutdownNow();
     }
 
     private static String feedXml(String version) {
@@ -294,7 +309,31 @@ class UpdateFeedClientTest {
         replies.put(FALLBACK, new Reply(200, bytes(feedXml("1.50.0")), 3000));
         FeedFetchResult r = client(true, Duration.ofMillis(300)).fetch();
         assertEquals(ResultSource.NONE, r.source());
-        assertTrue(r.error().isPresent());
+        assertEquals(UpdateError.TIMEOUT, r.error().orElseThrow());
+    }
+
+    @Test
+    void bodyStallOnWebsiteFallsThroughToFallback() throws Exception {
+        replies.put(WEB, new Reply(200, bytes(feedXml("1.50.0")), 0, 5000));
+        serveSigned(FALLBACK, bytes(feedXml("1.51.0")), TestSigning.RELEASE_KEY);
+        long start = System.nanoTime();
+        FeedFetchResult r = client().fetch();
+        assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() < 3000);
+        assertEquals(ResultSource.NETWORK, r.source());
+        assertEquals("1.51.0", version(r));
+    }
+
+    @Test
+    void bodyStallEverywhereFallsBackToCache() throws Exception {
+        seedCache("1.49.0");
+        replies.put(WEB, new Reply(200, bytes(feedXml("1.50.0")), 0, 5000));
+        replies.put(FALLBACK, new Reply(200, bytes(feedXml("1.50.0")), 0, 5000));
+        long start = System.nanoTime();
+        FeedFetchResult r = client().fetch();
+        assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() < 4000);
+        assertEquals(ResultSource.CACHE, r.source());
+        assertEquals(UpdateError.TIMEOUT, r.error().orElseThrow());
+        assertEquals("1.49.0", version(r));
     }
 
     @Test

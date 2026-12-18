@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UpdateHttpTest {
 
@@ -68,10 +69,21 @@ class UpdateHttpTest {
             ex.sendResponseHeaders(302, -1);
             ex.close();
         });
+        server.createContext(BASE + "stall", ex -> {
+            ex.sendResponseHeaders(200, 10);
+            ex.getResponseBody().write('a');
+            ex.getResponseBody().flush();
+            try {
+                Thread.sleep(5000);
+            } catch (InterruptedException ignored) {
+                // client gave up
+            }
+            ex.close();
+        });
         server.start();
         HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
         http = new UpdateHttp(client, UpdateDownloadPolicy.forTestHost(REPO, "127.0.0.1", port),
-                "KST4Contest/1.50.0-test");
+                "KST4Contest/1.50.0-test", Duration.ofMillis(400));
     }
 
     @AfterEach
@@ -86,6 +98,23 @@ class UpdateHttpTest {
     private static String read(HttpResponse<InputStream> r) throws Exception {
         try (InputStream in = r.body()) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    void stalledBodyFailsWithTimeoutPromptly() throws Exception {
+        long start = System.nanoTime();
+        try (InputStream in = http.get(uri(BASE + "stall"), CONNECT).body()) {
+            UpdateHttpException e = assertThrows(UpdateHttpException.class, () -> http.readBody(in, 1024));
+            assertEquals(UpdateError.TIMEOUT, e.error());
+        }
+        assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() < 3000);
+    }
+
+    @Test
+    void readBodyReturnsCompleteBody() throws Exception {
+        try (InputStream in = http.get(uri(BASE + "ok"), CONNECT).body()) {
+            assertArrayEquals("hello".getBytes(StandardCharsets.UTF_8), http.readBody(in, 1024));
         }
     }
 
