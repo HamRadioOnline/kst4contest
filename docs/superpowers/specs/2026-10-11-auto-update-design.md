@@ -284,8 +284,11 @@ prüft Ed25519 ohne Zusatzbibliothek. Beide Dateien stehen ausdrücklich in der
 Secret fehlt; Betas und Nightlies dürfen ohne Signatur erscheinen und sind dann nicht
 automatisch ladbar.
 
-Den Ausweich-Feed, den der Release-Job ans Release hängt, signiert derselbe Job mit dem
-Release-Schlüssel zu `kst4ContestVersionInfo.xml.sig`. Der Client akzeptiert den
+Den Ausweich-Feed baut nach dem Release ein eigener Job `website-feed` (`npm ci`,
+Website-Bau, Validierung) ohne das Secret und nur mit Leserechten; er gibt den Feed als
+Artefakt weiter. Der Job `sign-fallback-feed` lädt ihn als reine Daten, signiert ihn mit dem
+Release-Schlüssel zu `kst4ContestVersionInfo.xml.sig` und hängt erst die `.sig`, dann den
+Feed ans Release. Kein Job mit dem Secret führt einen Paketmanager aus. Der Client akzeptiert den
 Ausweich-Feed mit dem Release-Schlüssel und den Website-Feed mit dem Feed-Schlüssel.
 
 ### 1d. Feed erweitern

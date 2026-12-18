@@ -80,11 +80,16 @@ Oder über die Befehlszeile, ohne dass der Schlüssel in der Shell-Historie land
 gh secret set UPDATE_RELEASE_SIGNING_KEY --repo HamRadioOnline/kst4contest < release-private.pem
 ```
 
-Was CI damit tut (`tagged-release.yml`, Job `release-tag`): `SHA256SUMS.txt` aus den
-Release-Artefakten bilden, mit `packaging/release/sign-ed25519.sh` zu `SHA256SUMS.txt.sig`
-signieren und beide ans Release hängen; zusätzlich den Ausweich-Feed
-`kst4ContestVersionInfo.xml` zu `kst4ContestVersionInfo.xml.sig`. Das Secret wird nur als
-Umgebungsvariable `ED25519_SIGNING_KEY` an diesen Schritten übergeben, nie als Argument.
+Was CI damit tut (`tagged-release.yml`): Der Job `release-tag` bildet `SHA256SUMS.txt` aus den
+Release-Artefakten, signiert sie mit `packaging/release/sign-ed25519.sh` zu `SHA256SUMS.txt.sig`
+und hängt beide ans Release. Danach baut der Job `website-feed` die Website und den Feed
+(`npm ci`, `npm test`, `npm run build`, Validierung) – ohne das Secret und nur mit Leserechten –
+und lädt `kst4ContestVersionInfo.xml` als Artefakt hoch. Der Job `sign-fallback-feed` lädt diese
+Datei als reine Daten herunter, signiert genau diese Bytes zu `kst4ContestVersionInfo.xml.sig`
+und hängt erst die `.sig`, dann den Feed ans Release. Kein Job, der das Secret sieht, führt
+`npm` oder einen anderen Paketmanager aus: eine kompromittierte npm-Abhängigkeit kommt so nicht
+an den Schlüssel oder an das Signierskript. Das Secret wird nur als Umgebungsvariable
+`ED25519_SIGNING_KEY` an den Signierschritten übergeben, nie als Argument.
 
 - **Stable-Tag ohne das Secret:** der Lauf bricht früh ab (Job `build-values`).
 - **Stable-Tag mit falschen Schlüsseln im Build:** ebenfalls früher Abbruch im Job `build-values`.
