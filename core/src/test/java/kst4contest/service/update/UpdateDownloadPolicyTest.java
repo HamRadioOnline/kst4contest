@@ -6,6 +6,7 @@ import kst4contest.service.update.model.UpdatePackageInfo;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -85,6 +86,23 @@ class UpdateDownloadPolicyTest {
         assertTrue(UpdateDownloadPolicy.isValidFileName("SHA256SUMS.txt", PackageType.UNKNOWN));
     }
 
+    @Test
+    void windowsDeviceNamesAreRejectedWithAnyExtensionAndCase() {
+        for (String device : List.of("CON", "PRN", "AUX", "NUL", "COM1", "COM9", "LPT1", "LPT9")) {
+            for (String name : List.of(device + ".msi", device.toLowerCase() + ".msi", device + ".tar.msi",
+                    device.charAt(0) + device.substring(1).toLowerCase() + ".msi")) {
+                assertFalse(UpdateLimits.FILE_NAME.matcher(name).matches(), name);
+                assertFalse(UpdateDownloadPolicy.isValidFileName(name, PackageType.WINDOWS_MSI), name);
+            }
+            assertFalse(UpdateLimits.FILE_NAME.matcher(device).matches(), device);
+        }
+        // Only the exact device stem is a device; longer names are ordinary files.
+        for (String name : List.of("CONSOLE.msi", "COM10.msi", "LPT0.msi", "COM0.msi", "NULL.msi", "AUXILIARY.msi",
+                "KST4Contest-CON.msi")) {
+            assertTrue(UpdateDownloadPolicy.isValidFileName(name, PackageType.WINDOWS_MSI), name);
+        }
+    }
+
     private static UpdatePackageInfo pkg(PackageType type, String name, long size) {
         return new UpdatePackageInfo(type, "x86_64", name, size);
     }
@@ -105,7 +123,8 @@ class UpdateDownloadPolicyTest {
                 policy.checkPackage(pkg(PackageType.WINDOWS_MSI, "C:evil.msi", 10), PackageType.WINDOWS_MSI));
         assertEquals(Optional.of(PolicyViolation.EXTENSION), policy.checkPackage(
                 pkg(PackageType.WINDOWS_MSI, "KST4Contest-v1.50.0-windows-x64.zip", 10), PackageType.WINDOWS_MSI));
-        assertEquals(Optional.of(PolicyViolation.EXTENSION),
+        // A device name is no file name at all (H3), whatever its extension.
+        assertEquals(Optional.of(PolicyViolation.FILE_NAME),
                 policy.checkPackage(pkg(PackageType.WINDOWS_MSI, "CON", 10), PackageType.WINDOWS_MSI));
     }
 

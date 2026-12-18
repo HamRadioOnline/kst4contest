@@ -26,8 +26,13 @@ public final class UpdateLimits {
 
     public static final int MAX_REDIRECTS = 5;
 
-    /** Release asset file names; no path separators, no leading dot. */
-    public static final Pattern FILE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$");
+    /**
+     * Release asset file names; no path separators, no leading dot, and no Windows device name
+     * ({@code CON}, {@code PRN}, {@code AUX}, {@code NUL}, {@code COM1}-{@code COM9}, {@code LPT1}-{@code LPT9})
+     * as the stem, in any case and with any extension.
+     */
+    public static final Pattern FILE_NAME = Pattern.compile(
+            "^(?!(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$))[A-Za-z0-9][A-Za-z0-9._-]{0,119}$");
     /** Application version, optionally with a pre-release suffix. */
     public static final Pattern APP_VERSION = Pattern.compile("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.]+)?$");
     /** GitHub repository in {@code owner/name} form. */
