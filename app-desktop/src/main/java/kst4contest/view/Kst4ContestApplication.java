@@ -2430,7 +2430,10 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 					uiDispatcher.runOnUi(updateWindowState::launchPreparing);
 					return launcher.prepare(installedType, file, sha256);
 				},
-				this::onUpdateKeptRunning);
+				this::onUpdateKeptRunning,
+				// Same rule that disables the button, read again on the event thread after
+				// the preparation: a connection made meanwhile cancels the exit.
+				updateWindowState::getActionsEnabled);
 	}
 
 	/**

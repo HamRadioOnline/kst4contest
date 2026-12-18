@@ -99,29 +99,38 @@ public final class ApplicationRuntimeLauncher {
      * <p>Must be called on the event thread. Pending settings edits are settled first,
      * then the operator is asked once more when a chat connection exists (the same
      * question as the normal exit). {@code prepare} then runs on a worker thread, never
-     * on the event thread, because it hashes and copies files. Only when it succeeded and
-     * the plan exits the application does the shutdown run, on the event thread like
-     * {@link #exitApplication()}.</p>
+     * on the event thread, because it hashes and copies files. Only when it succeeded, the
+     * plan exits the application and {@code stillAllowed} still holds does the shutdown
+     * run, on the event thread like {@link #exitApplication()}.</p>
+     *
+     * <p>{@code stillAllowed} is asked again after the preparation, because that can take
+     * half a minute or more: an operator who connected meanwhile must not lose the
+     * contest session to an exit confirmed before the connection existed.</p>
      *
      * @param prepare prepares the launch; may block
      * @param onNoExit called on the event thread when the application keeps running: the
      *                 plan failed ({@code ok()} false), the plan is fine but does not exit
-     *                 ({@code exitsApplication()} false, so the UI shows its hint), or
-     *                 {@code prepare} threw. In the last case the argument is {@code null}.
+     *                 ({@code exitsApplication()} false, so the UI shows its hint),
+     *                 {@code stillAllowed} said no, or {@code prepare} threw. In the last
+     *                 case the argument is {@code null}.
+     * @param stillAllowed evaluated on the event thread right before the shutdown; false
+     *                     (or a throw) keeps the application running
      */
     public static void exitApplicationForUpdate(final Supplier<UpdateLaunchPlan> prepare,
-                                                final Consumer<UpdateLaunchPlan> onNoExit) {
+                                                final Consumer<UpdateLaunchPlan> onNoExit,
+                                                final BooleanSupplier stillAllowed) {
 
         exitApplicationForUpdate(prepare, onNoExit, SettingsWindow::settleThen,
                 () -> {
                     Kst4ContestApplication runtime = currentRuntime;
                     return runtime == null || runtime.confirmQuitWhenConnected();
                 },
+                stillAllowed,
                 new AwtUiDispatcher());
     }
 
     /**
-     * The flow of {@link #exitApplicationForUpdate(Supplier, Consumer)} with its collaborators
+     * The flow of {@link #exitApplicationForUpdate(Supplier, Consumer, BooleanSupplier)} with its collaborators
      * injected.
      *
      * <p>The re-entry guard is taken inside the settle callback, not before it: the settings
@@ -132,6 +141,7 @@ public final class ApplicationRuntimeLauncher {
                                          final Consumer<UpdateLaunchPlan> onNoExit,
                                          final Consumer<Runnable> settle,
                                          final BooleanSupplier confirm,
+                                         final BooleanSupplier stillAllowed,
                                          final UiDispatcher ui) {
 
         final Consumer<UpdateLaunchPlan> release = plan -> {
@@ -150,7 +160,7 @@ public final class ApplicationRuntimeLauncher {
                     return;
                 }
 
-                startPrepareWorker(prepare, release, ui);
+                startPrepareWorker(prepare, release, stillAllowed, ui);
             } catch (Throwable t) {
                 UPDATE_EXIT_IN_PROGRESS.set(false);
                 throw t;
@@ -161,6 +171,7 @@ public final class ApplicationRuntimeLauncher {
     /** Runs {@code prepare} off the event thread and continues on it. */
     private static void startPrepareWorker(final Supplier<UpdateLaunchPlan> prepare,
                                            final Consumer<UpdateLaunchPlan> onNoExit,
+                                           final BooleanSupplier stillAllowed,
                                            final UiDispatcher ui) {
 
         Thread worker = new Thread(() -> {
@@ -187,6 +198,7 @@ public final class ApplicationRuntimeLauncher {
                         return plan;
                     },
                     onNoExit,
+                    stillAllowed,
                     ApplicationRuntimeLauncher::shutdownCurrentRuntime,
                     System::exit));
         }, "update-prepare");
@@ -202,16 +214,19 @@ public final class ApplicationRuntimeLauncher {
 
     /**
      * The ordered steps of an update exit, without threads or dialogs, so the order can be
-     * tested: prepare, shut down, launch, exit.
+     * tested: prepare, check {@code stillAllowed}, shut down, launch, exit.
      *
      * @param prepare  yields the plan; a throw or a null result counts as a failure
      * @param onNoExit called instead of exiting; gets {@code null} when {@code prepare} failed
+     * @param stillAllowed asked only for a plan that would exit; false or a throw keeps the
+     *                     application running and hands the plan to {@code onNoExit}
      * @param shutdown releases the runtime's resources
      * @param exit     terminates the process with the given code
      * @return the exit code passed to {@code exit}, or {@link #UPDATE_NOT_EXITED}
      */
     static int runUpdateExit(final Supplier<UpdateLaunchPlan> prepare,
                              final Consumer<UpdateLaunchPlan> onNoExit,
+                             final BooleanSupplier stillAllowed,
                              final Runnable shutdown,
                              final IntConsumer exit) {
 
@@ -224,6 +239,21 @@ public final class ApplicationRuntimeLauncher {
         }
 
         if (plan == null || !plan.ok() || !plan.exitsApplication()) {
+            onNoExit.accept(plan);
+            return UPDATE_NOT_EXITED;
+        }
+
+        boolean allowed;
+
+        try {
+            allowed = stillAllowed.getAsBoolean();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "Could not re-check whether the update may exit", e);
+            allowed = false;
+        }
+
+        if (!allowed) {
+            LOGGER.info("Update exit dropped: a chat connection became active while preparing");
             onNoExit.accept(plan);
             return UPDATE_NOT_EXITED;
         }
