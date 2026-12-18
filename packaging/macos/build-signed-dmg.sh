@@ -26,6 +26,15 @@
 #   With neither, the build is signed but not notarized -- enough to test
 #   locally, not enough to distribute.
 #
+#   Build values of the in-app update (#61), what CI sets:
+#     APP_VERSION        Full version with suffix, e.g. 1.50.0-rc03. When set, the
+#                        build gets -PpackageType=macos-dmg, -PappVersion and
+#                        -PupdateRepository (packaging/release/gradle-build-values.sh,
+#                        which also applies the fork rule), and the script checks
+#                        both values in the bundle. Unset, a local build keeps the
+#                        defaults and the app reports an unknown installation type.
+#     UPDATE_REPOSITORY  <owner>/<name>; required together with APP_VERSION.
+#
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -53,16 +62,27 @@ fi
 # The DMG carries the same version the Compose packaging stamps into the
 # bundle. gradle.properties keeps that value free of a qualifier, because the
 # DMG and MSI formats reject one.
-APP_VERSION="$(grep -m1 '^composePackageVersion=' gradle.properties | cut -d= -f2)"
-[ -n "$APP_VERSION" ] || { echo "composePackageVersion missing from gradle.properties" >&2; exit 1; }
-echo "==> Bundle version: $APP_VERSION"
+BUNDLE_VERSION="$(grep -m1 '^composePackageVersion=' gradle.properties | cut -d= -f2)"
+[ -n "$BUNDLE_VERSION" ] || { echo "composePackageVersion missing from gradle.properties" >&2; exit 1; }
+echo "==> Bundle version: $BUNDLE_VERSION"
+
+BUILD_VALUE_ARGS=()
+if [ -n "${APP_VERSION:-}" ]; then
+    # A while loop and not mapfile: the hosted macOS runners may start the system
+    # bash 3.2, which has no mapfile. The values carry no whitespace (checked there).
+    BUILD_VALUES="$(packaging/release/gradle-build-values.sh macos-dmg)"
+    while IFS= read -r VALUE; do
+        BUILD_VALUE_ARGS+=("$VALUE")
+    done <<< "$BUILD_VALUES"
+    echo "==> Update build values: app version $APP_VERSION, repository $UPDATE_REPOSITORY"
+fi
 
 echo "==> Step 1/4: building the unsigned app bundle"
 chmod +x gradlew
 # createDistributable builds the bundle including its jlinked runtime. Name,
 # icon, bundle identifier and the JDK module list all come from
 # app-desktop/build.gradle.kts, so this script cannot drift from the CI build.
-MACOSX_DEPLOYMENT_TARGET="13.0" ./gradlew -S :app-desktop:createDistributable
+MACOSX_DEPLOYMENT_TARGET="13.0" ./gradlew -S :app-desktop:createDistributable ${BUILD_VALUE_ARGS[@]+"${BUILD_VALUE_ARGS[@]}"}
 
 rm -rf dist
 mkdir -p dist/appimage
@@ -73,6 +93,26 @@ ditto app-desktop/build/compose/binaries/main/app/KST4Contest.app \
 
 APP="dist/appimage/KST4Contest.app"
 [ -d "$APP" ] || { echo "createDistributable produced no app bundle" >&2; exit 1; }
+
+# The in-app update decides by these two values, so a bundle without them must not
+# ship. Checked before signing: nothing below changes either of them.
+if [ -n "${APP_VERSION:-}" ]; then
+    CFG="$APP/Contents/app/KST4Contest.cfg"
+    grep -qx 'java-options=-Dkst4contest.packageType=macos-dmg' "$CFG" \
+        || { echo "ERROR: $CFG does not set packageType macos-dmg" >&2; exit 1; }
+    BUILD_INFO_FOUND=0
+    for JARPATH in "$APP"/Contents/app/*.jar; do
+        if unzip -l "$JARPATH" kst4contest/build-info.properties >/dev/null 2>&1; then
+            BUILD_INFO_FOUND=1
+            # Read into a variable first: grep -q on a pipe would SIGPIPE unzip (see below).
+            BUILD_INFO="$(unzip -p "$JARPATH" kst4contest/build-info.properties)"
+            grep -qx "appVersion=$APP_VERSION" <<< "$BUILD_INFO" \
+                || { echo "ERROR: build-info.properties in $(basename "$JARPATH") lacks appVersion=$APP_VERSION" >&2; exit 1; }
+        fi
+    done
+    [ "$BUILD_INFO_FOUND" = 1 ] || { echo "ERROR: no JAR in the bundle carries build-info.properties" >&2; exit 1; }
+    echo "    bundle carries packageType macos-dmg and appVersion $APP_VERSION"
+fi
 
 echo "==> Step 2/4: signing bundle contents (this takes a few minutes)"
 
@@ -189,7 +229,7 @@ echo "==> Step 3/4: building the dmg"
 # Not with jpackage: "jpackage --type dmg --app-image" re-signs the app it is
 # handed, replacing our Developer ID signature with an ad-hoc one and dropping
 # the hardened runtime flag. hdiutil copies the bundle verbatim instead.
-DMG="dist/KST4Contest-${APP_VERSION}.dmg"
+DMG="dist/KST4Contest-${BUNDLE_VERSION}.dmg"
 STAGE="$(mktemp -d)"
 # ditto rather than cp -R: it preserves the extended attributes the code
 # signature depends on.

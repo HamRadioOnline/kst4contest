@@ -88,6 +88,26 @@ compose.desktop {
         // the packaged launchers and the AUR/Flatpak wrappers name this class.
         mainClass = "kst4contest.view.Main"
 
+        /*
+         * Installation type for the in-app update (#61, spec 1a). CI passes
+         * -PpackageType=<value> on every createDistributable/packageDeb/packageRpm run,
+         * and the value lands as a java-options line in the launcher's .cfg, which the
+         * MSI, the AUR -bin repack and the Flatpak copy with the image. Without the
+         * property no argument is written; RuntimePackageTypeResolver then sees
+         * nothing and falls back to UNKNOWN. An unknown value fails the build here
+         * rather than silently shipping a package the client cannot classify.
+         */
+        providers.gradleProperty("packageType").orNull?.let { packageType ->
+            val knownPackageTypes = setOf(
+                "windows-zip", "windows-msi", "macos-dmg", "linux-appimage",
+                "flatpak", "linux-deb", "linux-rpm", "linux-arch",
+            )
+            require(packageType in knownPackageTypes) {
+                "Unknown packageType '$packageType'; expected one of $knownPackageTypes"
+            }
+            jvmArgs += "-Dkst4contest.packageType=$packageType"
+        }
+
         nativeDistributions {
             /*
              * Only the formats the building machine can actually produce. Compose rejects a

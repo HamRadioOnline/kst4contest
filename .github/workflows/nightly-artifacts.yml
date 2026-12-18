@@ -23,6 +23,13 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # Build values of the in-app update (#61, spec 1b), read by
+  # packaging/release/gradle-build-values.sh. The FORK_* repository variables are
+  # used only outside HamRadioOnline/kst4contest. Nightlies are not signed.
+  UPDATE_REPOSITORY: ${{ github.repository }}
+  FORK_UPDATE_FEED_URL: ${{ vars.UPDATE_FEED_URL }}
+  FORK_UPDATE_RELEASE_KEY: ${{ vars.UPDATE_RELEASE_KEY }}
+  FORK_UPDATE_FEED_KEY: ${{ vars.UPDATE_FEED_KEY }}
 
 permissions:
   contents: write
@@ -130,11 +137,16 @@ jobs:
 
   # windows-package.yml takes the ZIP name as an input; the nightly name carries the
   # version from gradle.properties and the short commit hash.
-  windows-nightly-name:
-    name: Resolve Windows nightly name
+  #
+  # The application version of every nightly package is resolved here once, so all
+  # jobs agree even when the run crosses midnight (UTC):
+  #   <composePackageVersion>-nightly.<YYYYMMDD>.<sha7>
+  nightly-values:
+    name: Resolve nightly name and version
     runs-on: ubuntu-latest
     outputs:
       zip_name: ${{ steps.name.outputs.zip_name }}
+      app_version: ${{ steps.name.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -148,17 +160,27 @@ jobs:
           set -euo pipefail
           version=$(sed -n 's/^version=//p' gradle.properties)
           [[ -n $version ]] || { echo "::error::No version in gradle.properties"; exit 1; }
-          echo "zip_name=praktiKST-${version}-${GITHUB_SHA::7}-windows-x64.zip" >> "$GITHUB_OUTPUT"
+          package_version=$(sed -n 's/^composePackageVersion=//p' gradle.properties)
+          app_version="${package_version}-nightly.$(date -u +%Y%m%d).${GITHUB_SHA::7}"
+          [[ $app_version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] \
+            || { echo "::error::Invalid nightly app version: $app_version"; exit 1; }
+          echo "Nightly app version: $app_version"
+          {
+            echo "zip_name=praktiKST-${version}-${GITHUB_SHA::7}-windows-x64.zip"
+            echo "app_version=$app_version"
+          } >> "$GITHUB_OUTPUT"
 
   # Signed ZIP only: a nightly MSI would carry the plain composePackageVersion, and two
   # nightly MSIs could not be told apart. Without the Certum secrets, as in a fork, the
   # ZIP ships unsigned.
   build-windows-zip:
     name: Windows ZIP
-    needs: [test, windows-nightly-name]
+    needs: [test, nightly-values]
     uses: ./.github/workflows/windows-package.yml
     with:
-      zip_name: ${{ needs.windows-nightly-name.outputs.zip_name }}
+      zip_name: ${{ needs.nightly-values.outputs.zip_name }}
+      app_version: ${{ needs.nightly-values.outputs.app_version }}
+      update_repository: ${{ github.repository }}
     secrets:
       CERTUM_ACCOUNT_EMAIL: ${{ secrets.CERTUM_ACCOUNT_EMAIL }}
       CERTUM_TOTP_SEED: ${{ secrets.CERTUM_TOTP_SEED }}
@@ -167,7 +189,9 @@ jobs:
   build-linux-appimage:
     name: Build Linux AppImage
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, nightly-values]
+    env:
+      APP_VERSION: ${{ needs.nightly-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -190,7 +214,9 @@ jobs:
 
       - name: Build app-image
         run: |
-          ./gradlew -S :app-desktop:createDistributable
+          values="$(packaging/release/gradle-build-values.sh linux-appimage)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:createDistributable "${build_values[@]}"
           mkdir -p dist
           # The following steps read dist/KST4Contest, so the Compose output goes
           # there. The module list now lives in app-desktop/build.gradle.kts.
@@ -241,7 +267,9 @@ jobs:
   build-linux-deb:
     name: Build Debian package
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, nightly-values]
+    env:
+      APP_VERSION: ${{ needs.nightly-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -269,7 +297,9 @@ jobs:
 
       - name: Build Debian package
         run: |
-          ./gradlew -S :app-desktop:packageDeb
+          values="$(packaging/release/gradle-build-values.sh linux-deb)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:packageDeb "${build_values[@]}"
           mkdir -p dist
           DEB="$(ls app-desktop/build/compose/binaries/main/deb/*.deb | head -n 1)"
           if [ -z "$DEB" ]; then
@@ -287,7 +317,9 @@ jobs:
   build-linux-rpm:
     name: Build Fedora package
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, nightly-values]
+    env:
+      APP_VERSION: ${{ needs.nightly-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -315,7 +347,9 @@ jobs:
 
       - name: Build Fedora package
         run: |
-          ./gradlew -S :app-desktop:packageRpm
+          values="$(packaging/release/gradle-build-values.sh linux-rpm)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:packageRpm "${build_values[@]}"
           mkdir -p dist
           RPM="$(ls app-desktop/build/compose/binaries/main/rpm/*.rpm | head -n 1)"
           if [ -z "$RPM" ]; then
@@ -333,7 +367,9 @@ jobs:
   build-linux-arch:
     name: Build Arch Linux package
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, nightly-values]
+    env:
+      APP_VERSION: ${{ needs.nightly-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -363,7 +399,9 @@ jobs:
 
       - name: Build app-image
         run: |
-          ./gradlew -S :app-desktop:createDistributable
+          values="$(packaging/release/gradle-build-values.sh linux-arch)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:createDistributable "${build_values[@]}"
           mkdir -p dist
           # The following steps read dist/KST4Contest, so the Compose output goes
           # there. The module list now lives in app-desktop/build.gradle.kts.
@@ -445,7 +483,9 @@ jobs:
   build-flatpak:
     name: Build Flatpak
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, nightly-values]
+    env:
+      APP_VERSION: ${{ needs.nightly-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -475,9 +515,13 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak --user install -y flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
 
+      # packageType flatpak for completeness: the client detects a Flatpak at
+      # runtime (/.flatpak-info) whatever the .cfg says.
       - name: Build app-image
         run: |
-          ./gradlew -S :app-desktop:createDistributable
+          values="$(packaging/release/gradle-build-values.sh flatpak)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:createDistributable "${build_values[@]}"
           mkdir -p target/flatpak-src
           # The manifest's source is flatpak-src/KST4Contest.
           rm -rf target/flatpak-src/KST4Contest
@@ -630,7 +674,11 @@ jobs:
   build-macos-dmg:
     name: Build macOS DMG (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    needs: test
+    needs: [test, nightly-values]
+    # build-signed-dmg.sh passes these (and UPDATE_REPOSITORY from the workflow env)
+    # to Gradle as -PpackageType=macos-dmg, -PappVersion, -PupdateRepository.
+    env:
+      APP_VERSION: ${{ needs.nightly-values.outputs.app_version }}
     strategy:
       fail-fast: false
       matrix:

@@ -14,8 +14,73 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # Build values of the in-app update (#61, spec 1b). Every createDistributable,
+  # packageDeb and packageRpm run takes its Gradle arguments from
+  # packaging/release/gradle-build-values.sh, which reads these. The FORK_*
+  # repository variables are used only outside HamRadioOnline/kst4contest; the
+  # official repository keeps the feed URL and keys from core/build.gradle.kts.
+  UPDATE_REPOSITORY: ${{ github.repository }}
+  FORK_UPDATE_FEED_URL: ${{ vars.UPDATE_FEED_URL }}
+  FORK_UPDATE_RELEASE_KEY: ${{ vars.UPDATE_RELEASE_KEY }}
+  FORK_UPDATE_FEED_KEY: ${{ vars.UPDATE_FEED_KEY }}
 
 jobs:
+  # The full application version, once for all packaging jobs (spec 1b):
+  #   v1.50.0            -> 1.50.0
+  #   beta-v1.50.0-rc03  -> 1.50.0-rc03   (further "-" become ".": beta-001 -> beta.001,
+  #                                        the version may carry only [A-Za-z0-9.])
+  #   workflow_dispatch  -> <composePackageVersion>-dev
+  # The tag check in the test job makes sure the numeric part is composePackageVersion.
+  build-values:
+    name: Resolve build values
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app_version: ${{ steps.version.outputs.app_version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Derive the application version
+        id: version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF_TYPE" != "tag" ]]; then
+            APP_VERSION="$(sed -n 's/^composePackageVersion=//p' gradle.properties)-dev"
+          elif [[ "$REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            APP_VERSION="${BASH_REMATCH[1]}"
+          elif [[ "$REF_NAME" =~ ^beta-v([0-9]+\.[0-9]+\.[0-9]+)-(.+)$ ]]; then
+            SUFFIX="${BASH_REMATCH[2]}"
+            APP_VERSION="${BASH_REMATCH[1]}-${SUFFIX//-/.}"
+          else
+            echo "::error::Tag '$REF_NAME' is neither vX.Y.Z nor beta-vX.Y.Z-<suffix>, so no app version can be derived"
+            exit 1
+          fi
+          if [[ ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "::error::Derived app version '$APP_VERSION' is not a valid application version"
+            exit 1
+          fi
+          echo "App version for $REF_NAME: $APP_VERSION"
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+
+      # The release job would fail on a stable tag without the signing key, after an
+      # hour of packaging. Find out now. Only whether the secret is set is checked.
+      - name: Check the release signing key for stable tags
+        if: github.ref_type == 'tag' && !startsWith(github.ref_name, 'beta-')
+        env:
+          ED25519_SIGNING_KEY: ${{ secrets.UPDATE_RELEASE_SIGNING_KEY }}
+        run: |
+          if [[ -z "${ED25519_SIGNING_KEY:-}" ]]; then
+            echo "::error::The secret UPDATE_RELEASE_SIGNING_KEY is not set; a stable release needs a signed SHA256SUMS.txt"
+            exit 1
+          fi
+
   # Same job as in pr-compile-check.yml, copied rather than shared: a reusable workflow
   # would be one more indirection to read, and the comments belong next to the steps they
   # explain. Every packaging job below needs this one, so a commit whose tests fail builds
@@ -154,10 +219,12 @@ jobs:
   # first. Betas therefore stay ZIP-only.
   build-windows-zip:
     name: Windows ZIP and MSI
-    needs: test
+    needs: [test, build-values]
     uses: ./.github/workflows/windows-package.yml
     with:
       zip_name: praktiKST-${{ github.ref_name }}-windows-x64.zip
+      app_version: ${{ needs.build-values.outputs.app_version }}
+      update_repository: ${{ github.repository }}
       msi_name: ${{ !startsWith(github.ref_name, 'beta-') && format('KST4Contest-{0}-windows-x64.msi', github.ref_name) || '' }}
     secrets:
       CERTUM_ACCOUNT_EMAIL: ${{ secrets.CERTUM_ACCOUNT_EMAIL }}
@@ -167,7 +234,9 @@ jobs:
   build-linux-appimage:
     name: Build Linux AppImage
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, build-values]
+    env:
+      APP_VERSION: ${{ needs.build-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -184,7 +253,9 @@ jobs:
 
       - name: Build app-image
         run: |
-          ./gradlew -S :app-desktop:createDistributable
+          values="$(packaging/release/gradle-build-values.sh linux-appimage)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:createDistributable "${build_values[@]}"
           mkdir -p dist
           # The following steps read dist/KST4Contest, so the Compose output goes
           # there. The module list now lives in app-desktop/build.gradle.kts.
@@ -234,7 +305,9 @@ jobs:
   build-linux-deb:
     name: Build Debian package
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, build-values]
+    env:
+      APP_VERSION: ${{ needs.build-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -288,7 +361,9 @@ jobs:
 
       - name: Build Debian package
         run: |
-          ./gradlew -S :app-desktop:packageDeb -PlinuxAppRelease="$LINUX_APP_RELEASE"
+          values="$(packaging/release/gradle-build-values.sh linux-deb)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:packageDeb -PlinuxAppRelease="$LINUX_APP_RELEASE" "${build_values[@]}"
           mkdir -p dist
           DEB="$(ls app-desktop/build/compose/binaries/main/deb/*.deb | head -n 1)"
           if [ -z "$DEB" ]; then
@@ -305,7 +380,9 @@ jobs:
   build-linux-rpm:
     name: Build Fedora package
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, build-values]
+    env:
+      APP_VERSION: ${{ needs.build-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -359,7 +436,9 @@ jobs:
 
       - name: Build Fedora package
         run: |
-          ./gradlew -S :app-desktop:packageRpm -PlinuxAppRelease="$LINUX_APP_RELEASE"
+          values="$(packaging/release/gradle-build-values.sh linux-rpm)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:packageRpm -PlinuxAppRelease="$LINUX_APP_RELEASE" "${build_values[@]}"
           mkdir -p dist
           RPM="$(ls app-desktop/build/compose/binaries/main/rpm/*.rpm | head -n 1)"
           if [ -z "$RPM" ]; then
@@ -376,7 +455,9 @@ jobs:
   build-linux-arch:
     name: Build Arch Linux package
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, build-values]
+    env:
+      APP_VERSION: ${{ needs.build-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -398,7 +479,9 @@ jobs:
 
       - name: Build app-image
         run: |
-          ./gradlew -S :app-desktop:createDistributable
+          values="$(packaging/release/gradle-build-values.sh linux-arch)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:createDistributable "${build_values[@]}"
           mkdir -p dist
           # The following steps read dist/KST4Contest, so the Compose output goes
           # there. The module list now lives in app-desktop/build.gradle.kts.
@@ -479,7 +562,9 @@ jobs:
   build-flatpak:
     name: Build Flatpak
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, build-values]
+    env:
+      APP_VERSION: ${{ needs.build-values.outputs.app_version }}
 
     steps:
       - name: Checkout
@@ -501,9 +586,13 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak --user install -y flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
 
+      # packageType flatpak for completeness: the client detects a Flatpak at
+      # runtime (/.flatpak-info) whatever the .cfg says.
       - name: Build app-image
         run: |
-          ./gradlew -S :app-desktop:createDistributable
+          values="$(packaging/release/gradle-build-values.sh flatpak)"
+          mapfile -t build_values <<< "$values"
+          ./gradlew -S :app-desktop:createDistributable "${build_values[@]}"
           mkdir -p target/flatpak-src
           # The manifest's source is flatpak-src/KST4Contest.
           rm -rf target/flatpak-src/KST4Contest
@@ -605,7 +694,11 @@ jobs:
   build-macos-dmg:
     name: Build macOS DMG (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    needs: test
+    needs: [test, build-values]
+    # build-signed-dmg.sh passes these (and UPDATE_REPOSITORY from the workflow env)
+    # to Gradle as -PpackageType=macos-dmg, -PappVersion, -PupdateRepository.
+    env:
+      APP_VERSION: ${{ needs.build-values.outputs.app_version }}
     strategy:
       fail-fast: false
       matrix:
@@ -978,6 +1071,33 @@ jobs:
           name: docs-pdf
           path: release-assets/docs
 
+      # Checksums of every release asset, by file name only (spec 1c). The in-app
+      # update downloads a package only when its SHA-256 is listed in a
+      # SHA256SUMS.txt whose signature verifies with the release key built into the
+      # client. Written outside release-assets/, so it does not list itself.
+      - name: Write SHA256SUMS.txt
+        run: packaging/release/write-sha256sums.sh release-assets SHA256SUMS.txt
+
+      # A stable tag without the key already failed in build-values; this guard is
+      # for the case that the secret vanished in between. Betas and dispatch runs
+      # publish unsigned checksums, and clients then only offer the release page.
+      - name: Sign SHA256SUMS.txt
+        env:
+          ED25519_SIGNING_KEY: ${{ secrets.UPDATE_RELEASE_SIGNING_KEY }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ED25519_SIGNING_KEY:-}" ]]; then
+            if [[ "$REF_TYPE" == "tag" && "$REF_NAME" != beta-* ]]; then
+              echo "::error::The secret UPDATE_RELEASE_SIGNING_KEY is not set; a stable release needs a signed SHA256SUMS.txt"
+              exit 1
+            fi
+            echo "::warning::UPDATE_RELEASE_SIGNING_KEY is not set; SHA256SUMS.txt stays unsigned and this release is not downloadable in-app."
+            exit 0
+          fi
+          packaging/release/sign-ed25519.sh SHA256SUMS.txt
+
       - name: Create tagged release
         uses: ncipollo/release-action@v1
         with:
@@ -990,7 +1110,8 @@ jobs:
           makeLatest: ${{ !startsWith(github.ref_name, 'beta-') }}
           bodyFile: release-notes.md
           generateReleaseNotes: false
-          # The MSI entry is absent for beta tags (the Windows job skips it);
+          # The MSI entry is absent for beta tags (the Windows job skips it), and
+          # SHA256SUMS.txt.sig for a beta without the signing key;
           # artifactErrorsFailBuild is left at its default, so a missing path
           # only warns and the release still gets every other asset.
           artifacts: >-
@@ -1003,7 +1124,9 @@ jobs:
             release-assets/flatpakref/*.flatpakref,
             release-assets/macos/KST4Contest-${{ github.ref_name }}-macos-*.dmg,
             release-assets/docs/KST4Contest-${{ github.ref_name }}-manual-en.pdf,
-            release-assets/docs/KST4Contest-${{ github.ref_name }}-manual-de.pdf
+            release-assets/docs/KST4Contest-${{ github.ref_name }}-manual-de.pdf,
+            SHA256SUMS.txt,
+            SHA256SUMS.txt.sig
 
       # The update feed is generated only after GitHub has published the
       # release. Otherwise the Releases API cannot return the release notes
@@ -1015,6 +1138,10 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
 
+      # versionInfo.js and validate-version-info.js read the repository from
+      # GITHUB_REPOSITORY. Actions sets it for every step and does not allow a
+      # workflow to override GITHUB_* variables, so it reaches both as
+      # ${{ github.repository }} without an env entry here.
       - name: Build and validate website after release publication
         working-directory: website
         run: |
@@ -1038,6 +1165,34 @@ jobs:
           --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The fallback feed at releases/latest/download is signed with the release key
+      # (spec 1c); the website feed gets its own key on the web server (spec 1e). The
+      # copy is signed outside website/_site, so the uploaded website artifact never
+      # carries a release-key .sig next to the website feed. Same key policy as for
+      # SHA256SUMS.txt.
+      - name: Sign and attach the fallback feed signature
+        env:
+          ED25519_SIGNING_KEY: ${{ secrets.UPDATE_RELEASE_SIGNING_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ED25519_SIGNING_KEY:-}" ]]; then
+            if [[ "$REF_TYPE" == "tag" && "$REF_NAME" != beta-* ]]; then
+              echo "::error::The secret UPDATE_RELEASE_SIGNING_KEY is not set; a stable release needs a signed fallback feed"
+              exit 1
+            fi
+            echo "::warning::UPDATE_RELEASE_SIGNING_KEY is not set; the fallback feed stays unsigned."
+            exit 0
+          fi
+          FEED_DIR="$RUNNER_TEMP/fallback-feed"
+          rm -rf "$FEED_DIR"
+          mkdir -p "$FEED_DIR"
+          cp website/_site/kst4ContestVersionInfo.xml "$FEED_DIR/"
+          packaging/release/sign-ed25519.sh "$FEED_DIR/kst4ContestVersionInfo.xml"
+          gh release upload "$REF_NAME" "$FEED_DIR/kst4ContestVersionInfo.xml.sig" --clobber
 
       - name: Upload verified website artifact
         uses: actions/upload-artifact@v7

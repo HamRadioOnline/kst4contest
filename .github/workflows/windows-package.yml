@@ -22,6 +22,13 @@ name: Windows Packages
 #
 # The final packages are uploaded as the artifacts windows-zip and windows-msi, the
 # names the release job of the caller downloads.
+#
+# In-app update (#61, spec 1a/1b): createDistributable runs with
+# -PpackageType=windows-zip plus -PappVersion and -PupdateRepository from
+# packaging/release/gradle-build-values.sh, which also applies the fork rule. The
+# image for the MSI gets windows-msi in its launcher .cfg after the ZIP is packed;
+# the .cfg is not covered by the Authenticode signatures, so step 5 still holds.
+# The verify job checks both package types and the appVersion in the shipped JAR.
 
 on:
   workflow_call:
@@ -40,6 +47,16 @@ on:
         required: false
         type: number
         default: 14
+      app_version:
+        description: Full application version for build-info.properties; empty means <composePackageVersion>-dev
+        required: false
+        type: string
+        default: ""
+      update_repository:
+        description: GitHub repository the in-app update downloads from; empty means this repository
+        required: false
+        type: string
+        default: ""
     secrets:
       CERTUM_ACCOUNT_EMAIL:
         required: false
@@ -68,6 +85,16 @@ on:
         required: false
         type: number
         default: 3
+      app_version:
+        description: Full application version for build-info.properties; empty means <composePackageVersion>-dev
+        required: false
+        type: string
+        default: ""
+      update_repository:
+        description: GitHub repository the in-app update downloads from; empty means this repository
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -78,10 +105,49 @@ env:
   MSI_NAME: ${{ inputs.msi_name }}
   # Where createDistributable writes the app-image and packageMsi reads it.
   APP_IMAGE_DIR: app-desktop/build/compose/binaries/main/app
+  # Build values of the in-app update. The FORK_* repository variables are read by
+  # gradle-build-values.sh only outside HamRadioOnline/kst4contest.
+  UPDATE_REPOSITORY: ${{ inputs.update_repository || github.repository }}
+  FORK_UPDATE_FEED_URL: ${{ vars.UPDATE_FEED_URL }}
+  FORK_UPDATE_RELEASE_KEY: ${{ vars.UPDATE_RELEASE_KEY }}
+  FORK_UPDATE_FEED_KEY: ${{ vars.UPDATE_FEED_KEY }}
 
 jobs:
+  # On Linux, so the bash helper runs with LF line endings; the Windows checkout may
+  # convert them. The Gradle arguments go to the Windows job as a JSON array.
+  build-values:
+    name: Resolve build values
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app_version: ${{ steps.values.outputs.app_version }}
+      gradle_args: ${{ steps.values.outputs.gradle_args }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Resolve app version and Gradle arguments
+        id: values
+        env:
+          APP_VERSION_INPUT: ${{ inputs.app_version }}
+        run: |
+          set -euo pipefail
+          APP_VERSION="$APP_VERSION_INPUT"
+          if [[ -z $APP_VERSION ]]; then
+            APP_VERSION="$(sed -n 's/^composePackageVersion=//p' gradle.properties)-dev"
+          fi
+          export APP_VERSION
+          values="$(packaging/release/gradle-build-values.sh windows-zip)"
+          printf '%s\n' "$values"
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "gradle_args=$(jq -R -s -c 'split("\n") | map(select(length > 0))' <<< "$values")" >> "$GITHUB_OUTPUT"
+
   build-image:
     name: Build Windows app-image
+    needs: build-values
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -105,8 +171,12 @@ jobs:
 
       - name: Build app-image
         shell: pwsh
+        env:
+          GRADLE_BUILD_VALUES: ${{ needs.build-values.outputs.gradle_args }}
         run: |
-          .\gradlew.bat -S :app-desktop:createDistributable
+          $values = @($env:GRADLE_BUILD_VALUES | ConvertFrom-Json)
+          if ($values.Count -lt 3) { throw "No build values from the build-values job" }
+          .\gradlew.bat -S :app-desktop:createDistributable @values
           if (-not (Test-Path "$env:APP_IMAGE_DIR/KST4Contest/KST4Contest.exe")) {
             throw "No Windows app-image produced by createDistributable"
           }
@@ -228,6 +298,29 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path checked-image/KST4Contest -DestinationPath "dist/$env:ZIP_NAME" -Force
 
+      # The ZIP is packed; from here on the image is the MSI's. Its launcher .cfg
+      # must say windows-msi, or an installed MSI would update itself like a ZIP.
+      # The .cfg is outside the Authenticode signatures (KST4Contest.exe and the
+      # MSI), so this change does not touch them.
+      - name: Mark the MSI image as windows-msi
+        if: env.MSI_NAME != ''
+        shell: pwsh
+        run: |
+          $cfg = (Resolve-Path checked-image/KST4Contest/app/KST4Contest.cfg).Path
+          $zipLine = 'java-options=-Dkst4contest.packageType=windows-zip'
+          $msiLine = 'java-options=-Dkst4contest.packageType=windows-msi'
+          $text = [System.IO.File]::ReadAllText($cfg)
+          $before = [regex]::Matches($text, '(?m)^' + [regex]::Escape($zipLine) + '\r?$').Count
+          if ($before -ne 1) { throw "Expected one windows-zip line in $cfg, found $before" }
+          $text = [regex]::Replace($text, '(?m)^' + [regex]::Escape($zipLine) + '(?=\r?$)', $msiLine)
+          [System.IO.File]::WriteAllText($cfg, $text, (New-Object System.Text.UTF8Encoding($false)))
+          $after = [System.IO.File]::ReadAllText($cfg)
+          $msiCount = [regex]::Matches($after, '(?m)^' + [regex]::Escape($msiLine) + '\r?$').Count
+          $anyCount = [regex]::Matches($after, 'kst4contest\.packageType=').Count
+          if ($msiCount -ne 1 -or $anyCount -ne 1) {
+            throw "Expected exactly one windows-msi line in $cfg after the rewrite, found $msiCount (packageType lines: $anyCount)"
+          }
+
       # -PwindowsAppImage (app-desktop/build.gradle.kts) makes packageMsi pack the
       # checked image with jpackage --app-image. Without it, Compose would build a
       # fresh image on Windows and the MSI would carry an unsigned launcher.
@@ -327,13 +420,17 @@ jobs:
   # Checks the packages as Windows sees them: the Certum chain must be trusted by
   # the Windows root store and the signature must carry a timestamp, or it would
   # expire with the certificate.
+  #
+  # It also checks the build values of the in-app update: the package type in each
+  # launcher .cfg and the appVersion in build-info.properties of the shipped JAR.
   verify:
     name: Verify Windows signatures
-    needs: [sign-exe, sign-msi]
+    needs: [build-values, sign-exe, sign-msi]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
       SIGNING: ${{ needs.sign-exe.outputs.signing }}
+      APP_VERSION: ${{ needs.build-values.outputs.app_version }}
 
     steps:
       - name: Download Windows ZIP
@@ -365,8 +462,45 @@ jobs:
             }
           }
 
+          # <app> is the image's app directory, next to KST4Contest.exe.
+          function Assert-PackageType([string] $AppDir, [string] $Expected) {
+            $cfg = Join-Path $AppDir 'KST4Contest.cfg'
+            if (-not (Test-Path -LiteralPath $cfg)) { throw "$cfg is missing" }
+            $found = [regex]::Matches([System.IO.File]::ReadAllText($cfg), 'kst4contest\.packageType=([A-Za-z0-9-]+)')
+            if ($found.Count -ne 1) { throw "$cfg`: expected one packageType, found $($found.Count)" }
+            if ($found[0].Groups[1].Value -cne $Expected) {
+              throw "$cfg`: packageType $($found[0].Groups[1].Value), expected $Expected"
+            }
+            Write-Host "$cfg`: packageType $Expected"
+          }
+
+          function Assert-AppVersion([string] $AppDir) {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $expected = "appVersion=$env:APP_VERSION"
+            $carriers = 0
+            foreach ($jar in Get-ChildItem -LiteralPath $AppDir -Filter *.jar -File) {
+              $zip = [System.IO.Compression.ZipFile]::OpenRead($jar.FullName)
+              try {
+                $entry = $zip.GetEntry('kst4contest/build-info.properties')
+                if ($null -eq $entry) { continue }
+                $carriers++
+                $reader = New-Object System.IO.StreamReader($entry.Open())
+                try { $lines = $reader.ReadToEnd() -split "`r?`n" } finally { $reader.Dispose() }
+                if (-not ($lines -ccontains $expected)) { throw "$($jar.Name): build-info.properties lacks $expected" }
+              } finally {
+                $zip.Dispose()
+              }
+            }
+            if ($carriers -ne 1) { throw "$AppDir`: expected one JAR with build-info.properties, found $carriers" }
+            Write-Host "$AppDir`: $expected"
+          }
+
+          if ($env:APP_VERSION -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$') { throw "Invalid APP_VERSION: $env:APP_VERSION" }
+
           Expand-Archive -LiteralPath "zip/$env:ZIP_NAME" -DestinationPath unpacked-zip
           Assert-Signed unpacked-zip/KST4Contest/KST4Contest.exe
+          Assert-PackageType unpacked-zip/KST4Contest/app 'windows-zip'
+          Assert-AppVersion unpacked-zip/KST4Contest/app
 
           if ($env:MSI_NAME) {
             $msi = (Resolve-Path "msi/$env:MSI_NAME").Path
@@ -379,4 +513,7 @@ jobs:
             $launcher = @(Get-ChildItem -LiteralPath $target -Recurse -Filter KST4Contest.exe -File)
             if ($launcher.Count -ne 1) { throw "Expected one KST4Contest.exe in the MSI, found $($launcher.Count)" }
             Assert-Signed $launcher[0].FullName
+            $msiApp = Join-Path $launcher[0].DirectoryName 'app'
+            Assert-PackageType $msiApp 'windows-msi'
+            Assert-AppVersion $msiApp
           }
