@@ -110,6 +110,18 @@ class UpdateDownloadPolicyTest {
     }
 
     @Test
+    void offeredPackageMustMatchTheInstalledPlatform() {
+        assertEquals(Optional.of(PolicyViolation.PACKAGE_TYPE),
+                policy.checkPackage(pkg(PackageType.LINUX_DEB, "evil.exe", 10), PackageType.WINDOWS_MSI));
+        assertEquals(Optional.of(PolicyViolation.PACKAGE_TYPE),
+                policy.checkPackage(pkg(PackageType.UNKNOWN, "evil.exe", 10), PackageType.WINDOWS_MSI));
+        assertEquals(Optional.of(PolicyViolation.PACKAGE_TYPE),
+                policy.checkPackage(pkg(PackageType.MACOS_DMG, "a.dmg", 10), PackageType.WINDOWS_MSI));
+        assertEquals(Optional.empty(),
+                policy.checkPackage(pkg(PackageType.WINDOWS_MSI, FILE, 10), PackageType.WINDOWS_ZIP));
+    }
+
+    @Test
     void packageTypesWithoutDownloadAreRejected() {
         for (PackageType installed : new PackageType[]{PackageType.FLATPAK, PackageType.UNKNOWN,
                 PackageType.LINUX_DEB, PackageType.LINUX_RPM, PackageType.LINUX_ARCH}) {

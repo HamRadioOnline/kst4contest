@@ -55,7 +55,8 @@ public final class UpdateDownloadPolicy {
 
     /** Checks the announced package against the installed type, the file name rules and the size window. */
     public Optional<PolicyViolation> checkPackage(UpdatePackageInfo p, PackageType installed) {
-        if (!installed.allowsDownload()) {
+        if (!installed.allowsDownload() || !p.packageType().allowsDownload()
+                || p.packageType() != installed.feedPackage()) {
             return Optional.of(PolicyViolation.PACKAGE_TYPE);
         }
         if (p.fileSizeBytes() <= 0 || p.fileSizeBytes() >= UpdateLimits.MAX_PACKAGE_BYTES_EXCLUSIVE) {
