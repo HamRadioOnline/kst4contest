@@ -299,3 +299,12 @@ fun updateIndicatorVisible(
         result.state() == UpdateCheckState.HINT_ONLY
     return newer && state?.isConnectionAttemptActive() != true
 }
+
+/**
+ * The offer the status bar indicator shows, or null while it is hidden. It follows the last
+ * valid offer, not the check status: a running or failed check does not withdraw an update.
+ */
+fun updateIndicatorOffer(update: UpdateWindowState?, state: On4KstConnectionState?): UpdateCheckResult? {
+    val offer = update?.offer ?: return null
+    return offer.takeIf { updateIndicatorVisible(it, update.dismissedForSession, state) }
+}

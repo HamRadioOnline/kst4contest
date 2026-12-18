@@ -70,6 +70,37 @@ class StatusBarUpdateIndicatorTest {
         assertFalse(updateIndicatorVisible(upToDate, false, On4KstConnectionState.DISCONNECTED))
     }
 
+    private fun result(state: UpdateCheckState) = UpdateCheckResult(
+        state, ResultSource.NETWORK, UpdateInformation(), null,
+        PackageType.MACOS_DMG, null, null, false,
+    )
+
+    @Test
+    fun indicatorFollowsTheOfferThroughARunningOrFailedCheck() {
+        val update = UpdateWindowState()
+        update.applyCheck(available)
+        assertEquals(available, updateIndicatorOffer(update, null))
+
+        update.applyCheck(result(UpdateCheckState.CHECKING))
+        assertEquals(available, updateIndicatorOffer(update, null), "a running check keeps the offer")
+
+        update.applyCheck(result(UpdateCheckState.FAILED))
+        assertEquals(available, updateIndicatorOffer(update, null), "a failed check keeps the offer")
+
+        assertEquals(null, updateIndicatorOffer(update, On4KstConnectionState.ONLINE))
+        update.dismissedForSession = true
+        assertEquals(null, updateIndicatorOffer(update, null))
+    }
+
+    @Test
+    fun indicatorGoesWithTheOfferWhenUpToDate() {
+        val update = UpdateWindowState()
+        update.applyCheck(available)
+        update.applyCheck(upToDate)
+        assertEquals(null, updateIndicatorOffer(update, null))
+        assertEquals(null, updateIndicatorOffer(null, null))
+    }
+
     @Test
     fun clickingTheIndicatorRunsItsAction() = runComposeUiTest {
         var clicks = 0

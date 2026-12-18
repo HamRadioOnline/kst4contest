@@ -140,7 +140,8 @@ internal fun UpdateContent(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(Density.BUTTON_GAP)) {
-                if (check != null && updateIndicatorVisible(check, false, null)) {
+                // Follows the offer like the status bar indicator it hides.
+                if (offer != null && updateIndicatorVisible(offer, false, null)) {
                     Form.button(strings.updateHideForSession) {
                         state.dismissedForSession = true
                         close()

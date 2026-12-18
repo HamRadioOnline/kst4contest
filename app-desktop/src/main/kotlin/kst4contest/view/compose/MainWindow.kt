@@ -319,10 +319,6 @@ private fun StationColumn(
 /** The update indicator for the status bar, or null while it is hidden. */
 @Composable
 private fun updateNoticeFor(surroundings: MainWindowSurroundings): UpdateNotice? {
-    val update = surroundings.update ?: return null
-    val check = update.check
-    if (check == null || !updateIndicatorVisible(check, update.dismissedForSession, surroundings.connectionState)) {
-        return null
-    }
-    return UpdateNotice(LocalStrings.current.updateIndicator(check.latestVersion()), surroundings.openUpdateWindow)
+    val offer = updateIndicatorOffer(surroundings.update, surroundings.connectionState) ?: return null
+    return UpdateNotice(LocalStrings.current.updateIndicator(offer.latestVersion()), surroundings.openUpdateWindow)
 }

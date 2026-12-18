@@ -62,6 +62,29 @@ class UpdateWindowScreenTest {
     }
 
     @Test
+    fun hideForThisSessionFollowsTheOffer() = runComposeUiTest {
+        val state = UpdateWindowState()
+        state.applyCheck(result(UpdateCheckState.UPDATE_AVAILABLE))
+
+        setContent {
+            Kst4ContestTheme(darkMode = false, baseFontSizeSp = 12f) {
+                UpdateContent(state, "1.50.0", RecordingActions()) {}
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Hide for this session").assertExists()
+
+        // A running check keeps the offer on screen, and with it the way to hide it.
+        state.applyCheck(result(UpdateCheckState.CHECKING))
+        waitForIdle()
+        onNodeWithText("Hide for this session").assertExists()
+
+        state.applyCheck(result(UpdateCheckState.UP_TO_DATE))
+        waitForIdle()
+        onNodeWithText("Hide for this session").assertDoesNotExist()
+    }
+
+    @Test
     fun anOpenWindowShowsTheNewResult() = runComposeUiTest {
         val state = UpdateWindowState()
         state.applyCheck(result(UpdateCheckState.CHECKING))
