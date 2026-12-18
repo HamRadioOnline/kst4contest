@@ -10,6 +10,7 @@ import kst4contest.service.update.UpdateLaunchPlan;
 import kst4contest.view.compose.SettingsWindow;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
@@ -111,24 +112,49 @@ public final class ApplicationRuntimeLauncher {
     public static void exitApplicationForUpdate(final Supplier<UpdateLaunchPlan> prepare,
                                                 final Consumer<UpdateLaunchPlan> onNoExit) {
 
-        if (!UPDATE_EXIT_IN_PROGRESS.compareAndSet(false, true)) {
-            return;
-        }
+        exitApplicationForUpdate(prepare, onNoExit, SettingsWindow::settleThen,
+                () -> {
+                    Kst4ContestApplication runtime = currentRuntime;
+                    return runtime == null || runtime.confirmQuitWhenConnected();
+                },
+                new AwtUiDispatcher());
+    }
+
+    /**
+     * The flow of {@link #exitApplicationForUpdate(Supplier, Consumer)} with its collaborators
+     * injected.
+     *
+     * <p>The re-entry guard is taken inside the settle callback, not before it: the settings
+     * question may never call back (the operator chose "back", or a question is already
+     * showing), and a guard set earlier would then stay set for the whole session.</p>
+     */
+    static void exitApplicationForUpdate(final Supplier<UpdateLaunchPlan> prepare,
+                                         final Consumer<UpdateLaunchPlan> onNoExit,
+                                         final Consumer<Runnable> settle,
+                                         final BooleanSupplier confirm,
+                                         final UiDispatcher ui) {
 
         final Consumer<UpdateLaunchPlan> release = plan -> {
             UPDATE_EXIT_IN_PROGRESS.set(false);
             onNoExit.accept(plan);
         };
 
-        SettingsWindow.settleThen(() -> {
-            Kst4ContestApplication runtime = currentRuntime;
-
-            if (runtime != null && !runtime.confirmQuitWhenConnected()) {
-                UPDATE_EXIT_IN_PROGRESS.set(false);
+        settle.accept(() -> {
+            if (!UPDATE_EXIT_IN_PROGRESS.compareAndSet(false, true)) {
                 return;
             }
 
-            startPrepareWorker(prepare, release, new AwtUiDispatcher());
+            try {
+                if (!confirm.getAsBoolean()) {
+                    UPDATE_EXIT_IN_PROGRESS.set(false);
+                    return;
+                }
+
+                startPrepareWorker(prepare, release, ui);
+            } catch (Throwable t) {
+                UPDATE_EXIT_IN_PROGRESS.set(false);
+                throw t;
+            }
         });
     }
 
@@ -204,7 +230,7 @@ public final class ApplicationRuntimeLauncher {
 
         try {
             shutdown.run();
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             // The process ends anyway; the launch must not depend on a clean teardown.
             LOGGER.log(Level.WARNING, "Shutdown before the update was incomplete", e);
         }

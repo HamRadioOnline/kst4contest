@@ -4,7 +4,6 @@ import kst4contest.view.compose.SettingsHost;
 import kst4contest.view.compose.SettingsNotices;
 import kst4contest.view.compose.SettingsTabsKt;
 import kst4contest.view.compose.UpdateWindow;
-import kst4contest.view.compose.UpdateWindowState;
 import kst4contest.view.compose.ColumnWidthStore;
 import kst4contest.view.compose.DataTableState;
 import kst4contest.view.compose.MonitorColumns;
