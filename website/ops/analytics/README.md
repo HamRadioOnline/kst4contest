@@ -922,16 +922,35 @@ The file must be readable only by the user that runs the deploy script. Its cont
 appear in documentation, logs, shell history or support output. The public half is built into the
 application as the Gradle default `updateFeedKey` in `core/build.gradle.kts`.
 
-Signing line. `/srv/scripts/deploy-kst4contest-website.sh` runs the repository's signing script
-from the checkout root `/srv/git/kst4contest` after the Eleventy build and before it synchronises
-`website/_site` to `/srv/www/kst4contest/current`:
+Build and signing are separate. `npm ci` and the website build run code from third-party
+packages. They therefore do not run as the user that can read the key, but as a dedicated
+unprivileged user (here `kst4c-build`) without read access to `/etc/kst4contest-feed` and without
+write access to `packaging/` and the rest of the checkout; it may write only `website/node_modules`
+and `website/_site`. Signing then runs as the deploy user, with a trusted copy of the signing script
+outside the checkout, which root installs once from a reviewed revision (and renews deliberately
+when the script changes):
 
 ```sh
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin kst4c-build
+sudo install -d -m 0755 -o root -g root /usr/local/lib/kst4contest
+sudo install -m 0755 -o root -g root packaging/release/sign-ed25519.sh \
+    /usr/local/lib/kst4contest/sign-ed25519.sh
+```
+
+Signing line. `/srv/scripts/deploy-kst4contest-website.sh` runs the build as `kst4c-build`; the
+signing line follows after the Eleventy build and before it synchronises `website/_site` to
+`/srv/www/kst4contest/current`, in the checkout root `/srv/git/kst4contest`:
+
+```sh
+# Build without access to the key and without write access to packaging/.
+runuser -u kst4c-build -- sh -c 'cd website && npm ci && npm run build && npm run validate:version-info'
+
 KEY=/etc/kst4contest-feed/feed-signing.pem
 FEED=website/_site/kst4ContestVersionInfo.xml
+SIGN=/usr/local/lib/kst4contest/sign-ed25519.sh   # trusted copy, never the checkout's
 if [ -r "$KEY" ]; then
     # A failing signing step aborts the deploy (set -e) before the synchronisation.
-    ED25519_SIGNING_KEY="$(cat "$KEY")" packaging/release/sign-ed25519.sh "$FEED"
+    ED25519_SIGNING_KEY="$(cat "$KEY")" "$SIGN" "$FEED"
 else
     echo "WARNING: $KEY is not readable; the feed stays unsigned" >&2
     rm -f "$FEED.sig"
@@ -971,7 +990,8 @@ GitHub is the source repository for the website and the reviewed analytics
 templates. The production checkout is `/srv/git/kst4contest`. A root cron job
 runs `/srv/scripts/deploy-kst4contest-website.sh` every five minutes. It fetches
 Git, resets the checkout to `origin/main`, runs `npm ci`, builds the Eleventy
-website, validates VersionInfo, synchronises the result to
+website and validates VersionInfo as the unprivileged build user (see "Update
+feed signature"), signs the feed as the deploy user, synchronises the result to
 `/srv/www/kst4contest/current` and finally restores the ownership expected by
 Nginx.
 

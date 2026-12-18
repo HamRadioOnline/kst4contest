@@ -343,7 +343,9 @@ Der Website-Feed wird nach jedem Bau mit einem eigenen Feed-Schlüssel (Ed25519)
 `kst4ContestVersionInfo.xml.sig` signiert. Der private Schlüssel liegt nur auf dem
 Webserver, außerhalb des Repositorys, lesbar nur für den Deploy-Benutzer; signiert wird
 im Deploy-Skript (`/srv/scripts/deploy-kst4contest-website.sh`) nach dem Build, mit
-demselben Signierskript wie in 1c. Fehlt der Schlüssel, wird keine `.sig` erzeugt und
+demselben Signierskript wie in 1c, aber aus einer vertrauenswürdigen Kopie außerhalb des
+Checkouts. `npm ci` und der Bau laufen als eigener unprivilegierter Benutzer ohne Zugriff auf
+den Schlüssel und ohne Schreibrecht auf `packaging/`. Fehlt der Schlüssel, wird keine `.sig` erzeugt und
 neue Clients fallen auf den Ausweich-Feed am Release. Alte Clients lesen die `.sig`
 nie. Die Einrichtung wird in `website/ops/` dokumentiert.
 

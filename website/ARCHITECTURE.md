@@ -51,7 +51,10 @@ Nginx serves this directory.
 The production server keeps a checkout at `/srv/git/kst4contest`. A root cron
 job runs `/srv/scripts/deploy-kst4contest-website.sh` every five minutes. The
 script resets the checkout to `origin/main`, installs the locked npm
-dependencies, builds and validates the Eleventy site, and synchronises the
+dependencies, builds and validates the Eleventy site as an unprivileged build
+user without access to the feed key, signs the update feed as the deploy user
+with a trusted copy of the signing script (see `ops/analytics/README.md`,
+"Update feed signature"), and synchronises the
 result to `/srv/www/kst4contest/current` with the ownership required by Nginx.
 
 This deploy path updates only the static website. Server-side analytics,

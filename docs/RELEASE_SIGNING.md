@@ -117,16 +117,35 @@ sudo install -m 0400 -o <deploy-benutzer> -g <deploy-gruppe> feed-private.pem \
     /etc/kst4contest-feed/feed-signing.pem
 ```
 
-Im Deploy-Skript `/srv/scripts/deploy-kst4contest-website.sh` kommt die Signierzeile aus dem
-Checkout-Wurzelverzeichnis `/srv/git/kst4contest` **nach dem Website-Bau** und **vor** der
-Synchronisation nach `/srv/www/kst4contest/current`:
+**Bau und Signieren getrennt.** `npm ci` und der Website-Bau führen Code aus fremden Paketen
+aus. Sie laufen deshalb nicht als der Benutzer, der den Schlüssel lesen kann, sondern als eigener
+unprivilegierter Benutzer (hier `kst4c-build`) ohne Lesezugriff auf `/etc/kst4contest-feed` und
+ohne Schreibzugriff auf `packaging/` und den übrigen Checkout; schreiben darf er nur
+`website/node_modules` und `website/_site`. Signiert wird danach als Deploy-Benutzer, und zwar mit
+einer vertrauenswürdigen Kopie des Signierskripts außerhalb des Checkouts, die root einmalig aus
+einem geprüften Stand installiert (und bei Änderungen am Skript bewusst erneuert):
 
 ```sh
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin kst4c-build
+sudo install -d -m 0755 -o root -g root /usr/local/lib/kst4contest
+sudo install -m 0755 -o root -g root packaging/release/sign-ed25519.sh \
+    /usr/local/lib/kst4contest/sign-ed25519.sh
+```
+
+Im Deploy-Skript `/srv/scripts/deploy-kst4contest-website.sh` läuft der Bau als `kst4c-build`;
+die Signierzeile folgt **nach dem Website-Bau** und **vor** der Synchronisation nach
+`/srv/www/kst4contest/current`, im Checkout-Wurzelverzeichnis `/srv/git/kst4contest`:
+
+```sh
+# Build without access to the key and without write access to packaging/.
+runuser -u kst4c-build -- sh -c 'cd website && npm ci && npm run build && npm run validate:version-info'
+
 KEY=/etc/kst4contest-feed/feed-signing.pem
 FEED=website/_site/kst4ContestVersionInfo.xml
+SIGN=/usr/local/lib/kst4contest/sign-ed25519.sh   # trusted copy, never the checkout's
 if [ -r "$KEY" ]; then
     # A failing signing step aborts the deploy (set -e) before the synchronisation.
-    ED25519_SIGNING_KEY="$(cat "$KEY")" packaging/release/sign-ed25519.sh "$FEED"
+    ED25519_SIGNING_KEY="$(cat "$KEY")" "$SIGN" "$FEED"
 else
     echo "WARNING: $KEY is not readable; the feed stays unsigned" >&2
     rm -f "$FEED.sig"
