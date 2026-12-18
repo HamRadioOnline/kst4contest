@@ -4,10 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.security.KeyFactory;
 import java.security.PublicKey;
-import java.security.spec.X509EncodedKeySpec;
-import java.util.Base64;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.logging.Level;
@@ -104,17 +101,14 @@ public final class BuildInfo {
     }
 
     private static PublicKey parseKey(String base64, String name) {
-        String trimmed = base64.trim();
-        if (trimmed.isEmpty()) {
+        if (base64.isBlank()) {
             return null;
         }
-        try {
-            byte[] der = Base64.getDecoder().decode(trimmed);
-            return KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(der));
-        } catch (Exception e) {
+        Optional<PublicKey> key = UpdateSignatureVerifier.parsePublicKey(base64);
+        if (key.isEmpty()) {
             LOG.warning(name + " is not a valid Ed25519 public key, ignoring it");
-            return null;
         }
+        return key.orElse(null);
     }
 
     /** Full version including a pre-release suffix, e.g. {@code 1.50.0-rc03}. */

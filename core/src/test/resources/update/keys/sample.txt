@@ -1,0 +1,1 @@
+KST4Contest sample payload for signature tests

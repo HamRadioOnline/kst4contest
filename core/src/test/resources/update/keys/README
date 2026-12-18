@@ -1,0 +1,5 @@
+TEST KEYS - never used for releases.
+These Ed25519 key pairs exist only for unit tests of the in-app update.
+They are public in the repository and protect nothing.
+sample.txt.sig is a signature of sample.txt by test-release.key.pem, made with
+`openssl pkeyutl -sign -rawin`, base64 encoded.
