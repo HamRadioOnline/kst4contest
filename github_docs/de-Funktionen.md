@@ -1167,3 +1167,39 @@ Schlüssel mit dem englischen Text als Wert, zum Ausfüllen.
 
 Deutsch wird durch einen Test auf Vollständigkeit gehalten, weil es ausgeliefert wird. Eine
 beigetragene Sprache nicht.
+
+## Update-Funktion (ab v1.50)
+
+KST4Contest sucht beim Start nach einem neueren Stable-Release und kann es nach Zustimmung herunterladen, prüfen und starten. Welche Installationsarten das selbst erledigen und was bei den übrigen geschieht, steht in der [Installationsanleitung](de-Installation#updates).
+
+### Ablauf
+
+1. Beim Start, höchstens einmal in 24 Stunden, ruft KST4Contest die Update-Informationen im Hintergrund ab. Zuerst wird der Feed der Website versucht, bei einem Fehler der Feed am GitHub-Release, danach die zuletzt gespeicherte Kopie. Ein Feed ohne gültige Signatur zählt als Fehler. Ohne Netz bleibt die Prüfung stumm; die Oberfläche startet ohne Verzögerung und ohne Meldung.
+2. Gibt es eine neuere Version, zeigt die Statusleiste „KST4Contest 1.x.y verfügbar“. Ein Klick öffnet das Update-Fenster. Eine gespeicherte Kopie, die älter als 14 Tage ist, löst keinen Hinweis aus. Auch Installationen, die nichts selbst herunterladen (Flatpak, Debian, Fedora, Arch, unbekannte Installationsart), sehen den Hinweis; ihr Fenster nennt nur den Befehl beziehungsweise die Release-Seite.
+3. **Herunterladen** lädt das Paket, zeigt den Fortschritt und lässt sich mit **Abbrechen** beenden. Danach wird die Prüfsumme gegen die signierte `SHA256SUMS.txt` des Releases geprüft.
+4. **Jetzt beenden und aktualisieren** speichert zuerst offene Einstellungen, fragt bei bestehender Verbindung nach und führt dann die Aktion der Installationsart aus (MSI-Installer, AppImage ersetzen, DMG öffnen). Scheitert die Vorbereitung, läuft KST4Contest weiter und nennt den Grund.
+5. **Für diese Sitzung ausblenden** entfernt den Hinweis aus der Statusleiste bis zum nächsten Start.
+
+### Contest-Regel
+
+Solange KST4Contest eine Verbindung zu ON4KST aufbaut, hält oder nach einem Abbruch wiederherstellt, ist der Hinweis in der Statusleiste unsichtbar, und **Herunterladen** sowie **Jetzt beenden und aktualisieren** sind gesperrt; ein offenes Fenster zeigt das an. Ein bereits laufender Download läuft weiter. Erst nach dem Trennen der Verbindung erscheint der Hinweis wieder.
+
+### Abschalten
+
+Der Schalter **Beim Start nach Updates suchen** im Reiter **Notification** (siehe [Konfiguration](de-Konfiguration#update-prüfung-beim-start)) verhindert die Prüfung beim Start. **Info → Nach Updates suchen...** prüft jederzeit von Hand, ignoriert den 24-Stunden-Rhythmus und zeigt immer ein Ergebnis.
+
+### Was gespeichert wird
+
+- Heruntergeladene Pakete, das Installationsprotokoll und Hilfsdateien liegen unter `~/.praktiKST/updates/`.
+- Der Zeitstempel der letzten erfolgreichen Prüfung (`last-check`) gilt für alle Operator-Profile gemeinsam.
+- Die Kopie der Update-Informationen bleibt als `~/.praktiKST/kst4ContestVersionInfo.xml` liegen.
+
+### Datenschutz
+
+Jede Anfrage der Update-Funktion trägt als User-Agent die Kennung `KST4Contest/<Version>`; außer der technisch nötigen IP-Adresse werden keine Angaben zum Nutzer mitgeschickt. Die Datenschutzerklärung der Website beschreibt, was der Webserver davon protokolliert; die Downloads laufen über GitHub.
+
+### Grenzen
+
+- Stable-Releases werden angeboten; Beta und Nightly haben keinen eigenen Kanal. Eine installierte Beta (`-rc`, `-beta`) bekommt die gleichnamige Stable-Version angeboten, ein Nightly oder selbst gebauter Stand nur eine höhere Versionsnummer.
+- Jede Quelle wird nur mit dem passenden öffentlichen Schlüssel aus dem Build abgefragt. Fehlt der Schlüssel für Prüfsummen, gibt es den Hinweis, aber keinen Download. Fehlen beide Schlüssel, etwa bei einem selbst gebauten Stand, findet KST4Contest keine Updates; eine manuelle Prüfung meldet dann im Fenster, dass dieser Build keinen Schlüssel für die Update-Prüfung hat.
+- Unter Windows fehlt dem Programm für die ersten Releases womöglich noch der hinterlegte Herausgeber des Installers; dann bleibt es beim manuellen Weg (Ordner öffnen, Installer selbst starten).

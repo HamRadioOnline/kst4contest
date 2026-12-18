@@ -458,6 +458,13 @@ Each function can be enabled separately. CW and phonetic output can also be acti
 
 PM-related audio output is triggered only by messages actually directed to the local login callsign. Messages shown additionally through PM Catching and messages added through QSO Monitoring remain silent.
 
+### Update Check at Startup
+
+<!-- client_settings_window_notification.png does not show the "Updates" section yet and is likely stale. -->
+The **Updates** section contains the switch **Check for updates at startup** (default: on). It controls only the check at program start, which runs at most once per 24 hours and never delays the start. With the switch off, KST4Contest makes no network request for updates at startup. The menu entry **Info → Check for updates...** remains usable in every case. How the update window works is described under [Update Function](en-Features#update-function-from-v150).
+
+Like every other setting it takes effect only after **Apply/Close prefs** or **Save Settings**, and it is stored per operator profile in that profile's `preferences.xml`.
+
 ### Fallback Band for Relative QRG Detection
 
 The **Fallback band for relative QRG detection** dropdown selects the band used when a relative QRG cannot be assigned to a recent station-specific band context.

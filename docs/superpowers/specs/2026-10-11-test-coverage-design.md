@@ -29,7 +29,7 @@ der Maven-Zeit ein Build geprüft.
 `implementation(libs.mockito.core.compile)`. Damit liegen `junit-jupiter-api`,
 `junit-platform-commons`, `opentest4j`, `mockito-core`, `byte-buddy`, `byte-buddy-agent` und
 `objenesis` auf dem Laufzeit-Klassenpfad und in `lib/app` jedes App-Image, Flatpak und
-Installers. `docs/CONCEPT_IN_APP_UPDATE.md` nennt das bereits als Vorbedingung für einen
+Installers. Das frühere Konzept für das In-App-Update (inzwischen gelöscht) nannte das bereits als Vorbedingung für einen
 signierten Update-Pfad: Ein Bytecode-Manipulations-Agent in einem signierten Produktionsbinary
 ist das Falsche, was man erklären müsste.
 

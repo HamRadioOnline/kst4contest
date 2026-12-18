@@ -70,9 +70,18 @@ description: Privacy policy for the KST4Contest website.
       derived from the user agent are retained for no more than 14 days.
     </p>
     <p>
-      Browsers and bots can request the update-information file too. Existing KST4Contest versions
-      do not send a reliable application-specific user agent. The resulting number therefore does
-      not establish a program start, a single user or a particular person.
+      Browsers and bots can request the update-information file too. KST4Contest 1.50 and later
+      identify themselves with the user agent <code>KST4Contest/&lt;version&gt;</code> when they check
+      for updates; older versions do not send a reliable application-specific user agent. The check
+      runs at most once per 24 hours and can be switched off in the settings. The resulting number
+      therefore does not establish a program start, a single user or a particular person.
+    </p>
+    <p>
+      If a user agrees to download an update in the application, the program loads the installer
+      and its checksum file from GitHub (<code>github.com</code> and
+      <code>release-assets.githubusercontent.com</code>). Those requests are processed by GitHub
+      under its own privacy policy and do not reach this server. If the website feed cannot be
+      reached, the program reads the same update information from the GitHub release instead.
     </p>
     <p>
       Country information for both statistics is derived locally from the GeoLite2-Country database.

@@ -411,6 +411,13 @@ CW- und Sprachausgabe können gleichzeitig aktiviert werden. Das ist technisch m
 
 Die PM-bezogenen Audioausgaben reagieren nur auf Nachrichten, die tatsächlich an das eigene Login-Rufzeichen gerichtet sind. Öffentliche Nachrichten, die durch PM-Catching zusätzlich in der PM-Tabelle erscheinen, und dort eingeblendete Monitoring-Nachrichten bleiben akustisch still.
 
+### Update-Prüfung beim Start
+
+<!-- client_settings_window_notification.png zeigt noch nicht den Abschnitt „Updates“ und ist voraussichtlich veraltet. -->
+Der Abschnitt **Updates** enthält den Schalter **Beim Start nach Updates suchen** (Vorgabe: an). Er steuert nur die Prüfung beim Programmstart, die höchstens einmal in 24 Stunden läuft und nie den Start aufhält. Bei ausgeschaltetem Schalter fragt KST4Contest beim Start nichts im Netz ab. Der Menüpunkt **Info → Nach Updates suchen...** bleibt in jedem Fall nutzbar. Wie das Update-Fenster arbeitet, steht unter [Update-Funktion](de-Funktionen#update-funktion-ab-v150).
+
+Die Einstellung gilt wie alle anderen erst nach **Apply/Close prefs** oder **Save Settings** und wird je Operator-Profil in dessen `preferences.xml` gespeichert.
+
 ### Fallback-Band für relative QRG-Erkennung
 
 Das Dropdown **Fallback band for relative QRG detection** legt fest, welches Band KST4Contest verwendet, wenn eine relative QRG keinem aktuellen Stationskontext zugeordnet werden kann.

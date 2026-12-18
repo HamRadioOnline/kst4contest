@@ -339,40 +339,69 @@ An application update does not remove this directory. Even so, creating a backup
 
 ## Updates
 
-When KST4Contest starts, it checks whether a newer Stable release is available. If it finds one, it displays an information window containing:
+When KST4Contest starts, it checks whether a newer Stable release is available, at most once per 24 hours. The check never blocks the program start; when the network is unreachable it stays silent. If you do not want it, switch off **Check for updates at startup** in the **Notification** tab (see [Configuration](en-Configuration)). Independently of that, **Info → Check for updates...** searches immediately and always shows a result: up to date, update available or check failed.
+
+If a newer version exists, the status bar shows "KST4Contest 1.x.y available". Clicking it opens the update window with
 
 - the installed version,
 - the latest Stable version,
 - a short overview of the main changes,
 - the changelog,
 - known issues,
-- a link to the corresponding GitHub Release page.
+- the package that matches your installation type with its size, and the buttons **Download**, **Exit and update now**, **Later** and **Hide for this session**.
 
+<!-- update_window.png still shows the window from before the update feature and is likely stale. -->
 ![KST4Contest update notification](update_window.png)
 
-The update checker does not install anything. It reports the new version and opens the platform-neutral release page. From there, you must select the appropriate package for Windows, Linux or macOS.
+Nothing happens without your consent: the download starts only after you click **Download**, and KST4Contest exits only after **Exit and update now**. The update window is not "always on top" and does not open by itself.
+
+**Contest rule.** While KST4Contest is connecting to ON4KST, holding the connection or re-establishing it, the status bar indicator is hidden, and **Download** and **Exit and update now** are locked. A download that is already running is not cancelled. Once the connection is closed, you can continue.
+
+**Security.** The program loads only from `github.com` (and its delivery host `release-assets.githubusercontent.com`). The checksum comes from the signed `SHA256SUMS.txt` of the release; if it does not match or the signature is missing, nothing is started. On Windows the package must also carry a valid Authenticode signature from the expected publisher. If a check fails, nothing is started, the window names the reason, and the manual way through the release page remains. KST4Contest never calls `sudo` or `pkexec`.
+
+Downloaded packages are stored in `~/.praktiKST/updates/` (on Windows `%USERPROFILE%\.praktiKST\updates\`); KST4Contest removes older packages and incomplete downloads itself.
+
+What happens when you click **Exit and update now** depends on the installation type:
+
+| Installation type | What KST4Contest does |
+|---|---|
+| Windows, MSI installer | Exits, waits for the process to end, verifies checksum and signature once more and then starts the MSI installer |
+| Windows, ZIP package | Stays portable and never changes its own folder. Downloads the MSI, verifies it, opens the `updates` folder and explains the switch (see below); does not exit |
+| Linux, AppImage | Replaces the AppImage file under the same name and exits; the previous file stays next to it as `<name>.old` |
+| macOS, DMG | Opens the downloaded DMG file and exits; you drag the app into the Applications folder yourself, as for the first installation |
+| Flatpak, Debian/Ubuntu, Fedora, Arch, AUR | A hint to the package manager or the release page only, no download |
+| Unknown installation type (for example self-built or an unpacked AppImage) | The release page only |
 
 ### Updating Windows
 
 **MSI installer**
 
+In the update window, click **Download** and then **Exit and update now**. KST4Contest exits and Windows Installer replaces the existing installation; the Start menu entry and the desktop shortcut are kept. Then start the new version and check that the existing settings have been loaded. The installation log is stored in `%USERPROFILE%\.praktiKST\updates\`.
+
+By hand it works as before: close KST4Contest, download the new MSI file and start it.
+
+**ZIP package and switching to the MSI**
+
+The ZIP package stays portable; KST4Contest does not replace anything in its own folder. The update window downloads the MSI of the new release instead and verifies it. After **Exit and update now** the folder `%USERPROFILE%\.praktiKST\updates\` opens and KST4Contest keeps running.
+
 1. Close KST4Contest.
-2. Download the new MSI file and start it.
-3. The installer replaces the existing installation; the Start menu entry and the desktop shortcut are kept.
-4. Start the new version and check that the existing settings have been loaded.
+2. Run the MSI installer from the opened folder.
+3. From now on, start KST4Contest through the new Start menu entry.
+4. The old ZIP folder stays in place and can be deleted as soon as the new version works.
 
-**ZIP package**
+If you want to stay with the ZIP package, download the new Windows ZIP as before, extract it into a new or empty directory and remove the old application directory only after the new version works.
 
-1. Close KST4Contest.
-2. Download the new Windows ZIP package.
-3. Extract it into a new or empty directory.
-4. Start the new version.
-5. Check that the existing settings have been loaded.
-6. Remove the old application directory only after that.
+The settings are preserved in all cases because they are stored under `%USERPROFILE%\.praktiKST`, not in the application directory. An installed and a portable copy share the same settings.
 
-In both cases the settings are preserved because they are stored under `%USERPROFILE%\.praktiKST`, not in the application directory.
+If Windows cannot confirm the installer's signature, KST4Contest does not start it itself. The window names the reason; install the MSI by hand in that case.
 
 ### Updating an AppImage
+
+In the update window, click **Download** and then **Exit and update now**. KST4Contest stores the new file under the name of the running AppImage and exits. The previous file stays next to it as `<name>.old`, exactly one generation; desktop entries and shortcuts therefore point to the new version. If a step fails, the previous state is kept.
+
+If the folder of the AppImage is not writable, the new file stays in `~/.praktiKST/updates/`; the window opens the folder and names the file. An unpacked AppImage, or one started in another way that KST4Contest does not recognise as a file, counts as an unknown installation type: there you only get the hint to the release page.
+
+By hand it works as before:
 
 1. Download the new AppImage.
 2. Make it executable.
@@ -407,11 +436,17 @@ yay -Syu
 
 ### Updating Flatpak
 
+KST4Contest shows in the status bar that a newer release exists and names the command in the update window; it does not download or start anything itself in Flatpak.
+
 ```bash
 flatpak update de.x08.KST4Contest
 ```
 
 ### Updating macOS
+
+In the update window, click **Download** and then **Exit and update now**. KST4Contest selects the DMG file for the real architecture of the Mac (also under Rosetta), opens it and exits. Then replace `KST4Contest.app` in the Applications folder yourself.
+
+By hand it works as before:
 
 1. Download the new DMG file for the appropriate architecture.
 2. Close KST4Contest.

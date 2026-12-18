@@ -569,7 +569,7 @@ function renderDaily(site, kind, visitSite = null) {
             .map(([client, count]) => [date, client, count]));
         details += `<h2>Hourly detail (last 14 days)</h2>${table(["Date", "Hour (Europe/Berlin)", "Requests"], hours)}`
             + `<h2>Recognisable client groups (last 14 days)</h2>`
-            + `<p class="note">Existing KST4Contest versions do not send a reliable application-specific user agent. A Java user agent therefore identifies only a Java runtime, not a KST4Contest start or user.</p>`
+            + `<p class="note">KST4Contest 1.50 and later send the user agent KST4Contest/&lt;version&gt;; that group counts update checks of those versions, not program starts or users, because the check runs at most once per 24 hours and can be switched off. Older versions send no reliable application-specific user agent; a Java user agent identifies only a Java runtime.</p>`
             + table(["Date", "Client group", "Requests"], clients);
     }
     const visitCoverage = kind === "website" && visitSite
@@ -645,7 +645,7 @@ function renderReports(state, registry, now, visitState = { sites: {} }) {
         destination: path.join(registry.privateMetrics.reportOutputDirectory, "report.html"),
         content: page("Private website metrics", `<h1>Private website metrics</h1>`
             + `<p>Generated ${escapeHtml(now.toISOString())}. Visits, page views and update-information requests are separate measures.</p>`
-            + `<p class="note">An update-information request is a successful GET request for the exact XML path. Browsers and bots may request it too; it is neither a program-start count nor a user count.</p>${siteLinks.join("")}`)
+            + `<p class="note">An update-information request is a successful GET request for the exact XML path. Browsers and bots may request it too; it is neither a program-start count nor a user count. The client group KST4Contest (explicit) holds update checks of KST4Contest 1.50 and later.</p>${siteLinks.join("")}`)
     });
     return files;
 }

@@ -901,6 +901,59 @@ successful generator run, a `404` is expected; afterwards it must return
 valid response. A missing, invalid or unavailable counter never prevents the
 rest of the static site from working.
 
+## Update feed signature
+
+Since KST4Contest 1.50 the application verifies `kst4ContestVersionInfo.xml` against a detached
+Ed25519 signature, `kst4ContestVersionInfo.xml.sig`, before it trusts the feed. The website feed is
+signed with the **feed key**, which is separate from the release key that CI uses for
+`SHA256SUMS.txt`. A compromised web server can therefore forge texts, but not installers. The
+complete key set and its rotation are described in `docs/RELEASE_SIGNING.md`; this section covers
+only the server side.
+
+Private key. Create it on a trusted machine, copy only the private PEM to the server and keep it
+outside the repository checkout and outside `/srv/www`:
+
+```sh
+sudo install -d -m 0750 -o root -g <deploy-group> /etc/kst4contest-feed
+sudo install -m 0400 -o <deploy-user> -g <deploy-group> feed-private.pem /etc/kst4contest-feed/feed-signing.pem
+```
+
+The file must be readable only by the user that runs the deploy script. Its content must never
+appear in documentation, logs, shell history or support output. The public half is built into the
+application as the Gradle default `updateFeedKey` in `core/build.gradle.kts`.
+
+Signing line. `/srv/scripts/deploy-kst4contest-website.sh` runs the repository's signing script
+from the checkout root `/srv/git/kst4contest` after the Eleventy build and before it synchronises
+`website/_site` to `/srv/www/kst4contest/current`:
+
+```sh
+ED25519_SIGNING_KEY="$(cat /etc/kst4contest-feed/feed-signing.pem)" \
+    packaging/release/sign-ed25519.sh website/_site/kst4ContestVersionInfo.xml
+```
+
+The script reads the key only from the environment, verifies its own signature with the derived
+public key and writes `website/_site/kst4ContestVersionInfo.xml.sig` (one line of Base64, no trailing
+newline). The signature covers the exact bytes of the feed, so nothing may rewrite the XML after
+this step. A failing signing step must stop the deploy before the synchronisation; otherwise the
+previous feed with its matching signature stays online.
+
+Without the key file the deploy script writes no `.sig`. New clients then reject the website feed
+and fall back to the feed attached to the GitHub release, which CI signs with the release key. Old
+clients never read the `.sig`.
+
+The `.sig` is a separate path. The reduced update-information log still matches only the exact
+path `/kst4ContestVersionInfo.xml`, so signature requests do not enter the update statistics.
+
+Check after the first deploy with the public key and the served files:
+
+```sh
+curl -fsS https://kst4contest.hamradioonline.de/kst4ContestVersionInfo.xml -o feed.xml
+curl -fsS https://kst4contest.hamradioonline.de/kst4ContestVersionInfo.xml.sig | openssl base64 -d -A -out feed.sig
+openssl pkeyutl -verify -rawin -pubin -inkey feed-public.pem -in feed.xml -sigfile feed.sig
+```
+
+The last command prints `Signature Verified Successfully`.
+
 ## Deployment boundary
 
 GitHub is the source repository for the website and the reviewed analytics
@@ -915,8 +968,8 @@ The deployment credential is stored in `/etc/kst4contest-website.env`. Its
 value and account assignment must never appear in documentation, logs or
 support output.
 
-This automatic deployment updates only the static website. It does not install
-or overwrite:
+This automatic deployment updates only the static website and, when the key file exists, signs
+the feed (see "Update feed signature"). It does not install or overwrite:
 
 - `/opt/hamradioonline-analytics`;
 - `/etc/hamradioonline-analytics`;

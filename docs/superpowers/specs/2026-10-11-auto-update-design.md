@@ -4,9 +4,12 @@
 > gebracht (Certum-Signatur aus #177, Organisation `HamRadioOnline` aus #142), von drei
 > Modellen gegengelesen und mit den Entscheidungen des Maintainers überarbeitet. Noch
 > nicht umgesetzt. Zielrelease **1.50**. Issue: #61.
-> Löst `docs/CONCEPT_IN_APP_UPDATE.md` ab, das noch auf dem JavaFX- und Maven-Stand
-> geschrieben wurde. Wo dieses Dokument davon abweicht, gilt dieses Dokument; die
-> Abweichungen sind unter „Abweichungen vom Altkonzept“ benannt.
+> Umgesetzt auf `feature/61-auto-update`; die Abschnitte zu Prüfsummen-Wiederverwendung,
+> Fork-Variablen, Indikator, `NOT_CONFIGURED`, Beta-Suffix und Aufräumen sind auf den
+> gebauten Stand korrigiert. Die Maintainer-Schritte vor dem ersten Release stehen in
+> `docs/RELEASE_SIGNING.md`.
+> Löste `docs/CONCEPT_IN_APP_UPDATE.md` ab (Datei gelöscht), das noch auf dem JavaFX- und
+> Maven-Stand geschrieben war. Die Abweichungen stehen unter „Abweichungen vom Altkonzept“.
 
 ## Ziel
 
@@ -196,12 +199,15 @@ bleiben unberührt. Alle Properties sind Task-Inputs (Build- und Configuration-C
 | `updateReleaseKey` | Öffentlicher Ed25519-Schlüssel für `SHA256SUMS.txt` (Base64, X.509) | offizieller Release-Schlüssel |
 | `updateFeedKey` | Öffentlicher Ed25519-Schlüssel für den Website-Feed | offizieller Feed-Schlüssel |
 
-Die Standardwerte sind die offiziellen, damit lokale Builds, `run` und Tests ohne
+Die Standardwerte sind die offiziellen (die Schlüssel-Standards bleiben leer, bis der
+Maintainer sie nach `docs/RELEASE_SIGNING.md` einträgt), damit lokale Builds, `run` und Tests ohne
 Zusatz funktionieren. Die Workflows setzen `appVersion` und
 `updateRepository=${{ github.repository }}` an jedem `createDistributable`-,
 `packageDeb`- und `packageRpm`-Lauf. Im offiziellen Repository bleiben Feed-URL und
-Schlüssel auf dem Standard; in einem Fork setzt der Workflow `updateFeedUrl` leer und
-die Schlüssel aus Repository-Variablen, fehlen diese, leer. Am `packageMsi`-Lauf sind
+Schlüssel auf dem Standard; in einem Fork liest der Workflow `updateFeedUrl` aus der
+Repository-Variable `UPDATE_FEED_URL` (Standard leer, also nur die GitHub-Quelle) und die
+Schlüssel aus `UPDATE_RELEASE_KEY` und `UPDATE_FEED_KEY`, fehlen diese, leer. Die Regel
+steht einmal in `packaging/release/gradle-build-values.sh`. Am `packageMsi`-Lauf sind
 Properties wirkungslos, weil das MSI die JAR aus dem bereits gebauten Image enthält;
 sie werden dort nicht gesetzt.
 
@@ -217,6 +223,7 @@ den erwarteten `appVersion` trägt.
 |---|---|
 | Tag `v1.50.0` | `1.50.0` |
 | Tag `beta-v1.50.0-rc03` | `1.50.0-rc03` |
+| Tag `beta-v1.50.0-beta-001` | `1.50.0-beta.001` (jeder weitere Bindestrich im Suffix wird zum Punkt, weil die Regel unten nur einen erlaubt) |
 | Nightly | `<composePackageVersion>-nightly.<JJJJMMTT>.<sha7>` |
 | `workflow_dispatch` auf einem Zweig | `<composePackageVersion>-dev` |
 | `kst4contest-git` | `<composePackageVersion>-git.<sha7>` |
@@ -233,7 +240,9 @@ plus Log:
 - `updateFeedUrl` leer oder `https` ohne Userinfo.
 - Schlüssel als gültiger Ed25519-Public-Key; ein fehlender Schlüssel schaltet den
   jeweiligen Pfad ab (kein Feed von der Website bzw. kein automatischer Download, nur
-  Hinweis).
+  Hinweis). Eine Quelle ohne Schlüssel wird ohne Anfrage übersprungen; sind alle Quellen
+  so übersprungen, meldet der Dienst `UpdateError.NOT_CONFIGURED` statt eines
+  Signaturfehlers.
 
 `BuildInfo` liefert zwei Versionen:
 
@@ -431,7 +440,9 @@ die Signatur, die Datei oder die Zeile, gibt es keinen Download, nur den Hinweis
 1. Sperre auf `~/.praktiKST/updates/.lock` (`FileChannel.tryLock`); läuft bereits ein
    Download (andere Instanz, Doppelklick), wird kein zweiter gestartet.
 2. Liegt `<fileName>` bereits als reguläre Datei (kein symbolischer Link) mit passender
-   Größe und Prüfsumme vor, entfällt der HTTP-Aufruf.
+   Größe und Prüfsumme vor, entfällt nur die Paketanfrage. `SHA256SUMS.txt` und
+   `SHA256SUMS.txt.sig` werden trotzdem geladen und geprüft, denn die erwartete
+   Prüfsumme steht nur dort; eine Datei auf der Platte beweist nichts über sich selbst.
 3. Temp-Datei per `Files.createTempFile` im Update-Ordner (`CREATE_NEW`, eindeutiger
    Name).
 4. Download mit `BodyHandlers.ofInputStream()` und `DigestInputStream` in einem
@@ -466,8 +477,10 @@ Der Download läuft auf dem Executor des Dienstes, nie auf dem AWT-Ereignisfaden
 - `packageType` erlaubt Download (`FLATPAK`, `UNKNOWN`, `LINUX_DEB`, `LINUX_RPM`,
   `LINUX_ARCH` nicht).
 
-**Aufräumen.** Beim Start löscht `UpdateStorage` Temp-Dateien älter als einen Tag und
-jedes heruntergeladene Paket, das nicht zum aktuellen Angebot gehört.
+**Aufräumen.** Beim Start löscht `UpdateStorage` nur Temp-Dateien älter als einen Tag
+(`cleanUpTempFiles()`); ein Paket des aktuellen Angebots darf dabei nicht verschwinden,
+weil beim Start noch kein Angebot bekannt ist. Heruntergeladene Pakete räumt der Dienst
+nach einem Check weg (`cleanUp(keep)`), und zwar jedes außer der angebotenen Datei.
 
 ---
 
@@ -481,7 +494,9 @@ jedes heruntergeladene Paket, das nicht zum aktuellen Angebot gehört.
   Positionierung am oberen Fensterrand und den Konflikt mit dem Escape-Handler in
   `MainWindow`).
 - Sichtbarkeit: `updateAvailable && !dismissedForSession &&
-  !connectionState.isConnectionAttemptActive()`.
+  !connectionState.isConnectionAttemptActive()`. `updateAvailable` gilt auch für Ergebnisse
+  ohne Paket (`HINT_ONLY`): Flatpak-, Deb-, RPM-, Arch- und `UNKNOWN`-Nutzer sehen so
+  ebenfalls, dass es ein neueres Release gibt; das Fenster zeigt dann nur den Hinweis.
 - Ein neuer Eintrag im Info-Menü (`MainMenuModel.kt`): „Nach Updates suchen…“. Er
   startet einen manuellen Check und öffnet `UpdateWindow` mit dessen Ergebnis. Alle
   Texte in `strings_<code>.properties`.
@@ -597,7 +612,7 @@ Test-Schlüsselpaar nur für Tests.
 | `UpdateCheckServiceTest` | 1.50.0 gegen 1.50.0 kein Update; 1.50.1 Update; 1.49.9 kein Update; 1.50.10 gegen 1.50.9 Update; `1.50.0-rc03` und `-beta-001` bekommen 1.50.0; `-nightly…`, `-git…`, `-dev` bekommen 1.50.0 nicht, aber 1.50.1; Feed ohne `<semanticVersion>` ergibt nur Hinweis; Netz aus mit gültigem Cache ergibt `CACHE`, ohne Cache `NONE`; Cache älter als 14 Tage ohne Indikator; Rhythmus mit injizierter `Clock`; Zeitstempel nur nach Erfolg; Opt-out verhindert den Netzabruf; Quellenreihenfolge Website, GitHub, Cache; Paketauswahl je Typ, macOS-Architektur und Rosetta; `UNKNOWN` ohne Paket; Abbruch nach `shutdownRuntime()` veröffentlicht nichts mehr |
 | `RuntimePackageTypeResolverTest` | `/.flatpak-info` schlägt eine widersprechende Property; Property gewinnt sonst; unbekannter Wert ergibt `UNKNOWN`; `linux-appimage` ohne `APPIMAGE` ergibt `UNKNOWN`; `APPIMAGE` ergibt AppImage; alles `null` ohne NPE |
 | `UpdateDownloadPolicyTest` | URL mit `http`, Userinfo, fremdem Port, fremdem Host, `..`, `%2e`, `%2f`, fremdem Repository, anderem Tag abgelehnt; `fileName` `C:evil.msi`, `..\x`, `.hidden`, `CON`, falsche Endung abgelehnt; Größe null und über 1 GiB abgelehnt; `FLATPAK`, `UNKNOWN`, Deb, RPM, Arch abgelehnt |
-| `UpdateDownloadServiceTest` | Über `com.sun.net.httpserver.HttpServer` auf Port 0, mit Test-Richtlinie für `localhost`: Hash-Abweichung löscht die Temp-Datei und legt kein Ziel an; Treffer liefert identische Bytes; Non-2xx löscht die Temp-Datei; mehr Bytes als angekündigt brechen ab; Stillstand bricht ab; Nutzerabbruch löscht die Temp-Datei; vorhandene gültige Datei erzeugt keinen HTTP-Aufruf; vorhandener symbolischer Link wird nicht benutzt; zweiter gleichzeitiger Download startet nicht; fehlende oder falsch signierte `SHA256SUMS.txt` verhindert den Download; Weiterleitung auf fremden Host oder fremdes Repository bricht ab; mehr als fünf Sprünge brechen ab; Fortschritt monoton bis zur Gesamtgröße |
+| `UpdateDownloadServiceTest` | Über `com.sun.net.httpserver.HttpServer` auf Port 0, mit Test-Richtlinie für `localhost`: Hash-Abweichung löscht die Temp-Datei und legt kein Ziel an; Treffer liefert identische Bytes; Non-2xx löscht die Temp-Datei; mehr Bytes als angekündigt brechen ab; Stillstand bricht ab; Nutzerabbruch löscht die Temp-Datei; vorhandene gültige Datei erzeugt keine Paketanfrage (Summendatei und Signatur werden trotzdem geladen); vorhandener symbolischer Link wird nicht benutzt; zweiter gleichzeitiger Download startet nicht; fehlende oder falsch signierte `SHA256SUMS.txt` verhindert den Download; Weiterleitung auf fremden Host oder fremdes Repository bricht ab; mehr als fünf Sprünge brechen ab; Fortschritt monoton bis zur Gesamtgröße |
 | `UpdateLauncherTest` | MSI ergibt den festen PowerShell-Aufruf mit absolutem `powershell.exe`, Pfad und Hash nur in Umgebungsvariablen; DMG `[/usr/bin/open, <abs>]`; AppImage: neue Datei unter altem Namen, alte als `.old`, vorhandenes `.old` ersetzt, Fehler beim Umbenennen stellt den alten Zustand her, schreibgeschützter Ordner fällt auf `~/.praktiKST/updates/`; erneute Hash-Prüfung vor dem Start, ausgetauschte Datei startet nicht; fehlgeschlagene Authenticode-Prüfung ergibt den manuellen Weg; kein Kommando enthält `sudo` oder `pkexec`; `FLATPAK`, `UNKNOWN`, `WINDOWS_ZIP`, Deb, RPM, Arch rufen den `ProcessStarter` nie |
 | `ApplicationRuntimeLauncher` | Fehler in Schritt 3 beendet nicht; Reihenfolge Vorbereitung, `shutdownRuntime()`, Start, Exit |
 | `ChatPreferences`-Roundtrip | Das neue Feld überlebt Schreiben und Lesen; eine alte Datei ohne das Element ergibt `true` |

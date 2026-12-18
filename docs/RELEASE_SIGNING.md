@@ -1,0 +1,273 @@
+# Release-Signierung und Maintainer-Schritte für das In-App-Update (#61)
+
+Dieses Dokument beschreibt, was der Maintainer von Hand tun muss, damit die Update-Funktion
+in offiziellen Builds arbeitet. Den Entwurf und die Gründe nennt
+`docs/superpowers/specs/2026-10-11-auto-update-design.md`; hier stehen nur die Schritte.
+
+**Nie ein Schlüsselmaterial in dieses Dokument, in den Quelltext oder in ein Ticket schreiben.**
+Öffentliche Schlüssel (Base64) dürfen ins Repository, private Schlüssel nie. Die Platzhalter
+unten (`<…>`) sind keine echten Werte.
+
+## Zustand nach dem Zweig
+
+Die öffentlichen Schlüssel sind in `core/build.gradle.kts` bewusst **leer**
+(`updateReleaseKey`, `updateFeedKey`). Ein leerer Schlüssel schaltet die zugehörige Quelle ab,
+und die Quelle wird dann nicht einmal abgefragt:
+
+| Release-Schlüssel | Feed-Schlüssel | Verhalten des Clients |
+|---|---|---|
+| leer | leer | Keine Update-Meldung. Eine manuelle Prüfung meldet „Dieser Build hat keinen Schlüssel für die Update-Prüfung“ (`UpdateError.NOT_CONFIGURED`). |
+| leer | gesetzt | Website-Feed wird geprüft; Hinweis auf neue Version, aber kein Download. |
+| gesetzt | leer | Nur der Ausweich-Feed am GitHub-Release; Hinweis und Download. |
+| gesetzt | gesetzt | Normalbetrieb. |
+
+Offizielle Builds finden deshalb **keine Updates**, bis die Schritte 1 bis 4 erledigt sind.
+Sie müssen vor dem ersten Stable-Tag mit dieser Funktion erledigt sein; ein Stable-Tag ohne das
+Secret aus Schritt 2 bricht den Release-Lauf bewusst ab.
+
+## 1. Beide Schlüsselpaare erzeugen
+
+Es gibt zwei getrennte Ed25519-Paare. Das trennt, wer was fälschen kann: Wer den Webserver
+übernimmt, kann Texte im Feed fälschen (Feed-Schlüssel), aber keine Pakete, weil die Prüfsummen
+nur aus der in CI signierten Datei kommen (Release-Schlüssel).
+
+Auf einem vertrauenswürdigen, nicht geteilten Rechner mit OpenSSL 3 oder neuer. Das Signierskript
+braucht `pkeyutl -rawin`; reicht das LibreSSL von macOS dafür nicht, `brew install openssl`
+benutzen und dessen `openssl` aufrufen:
+
+```sh
+umask 077
+
+# Release-Schlüssel (privater Teil geht in das GitHub-Secret, Schritt 2)
+openssl genpkey -algorithm ed25519 -out release-private.pem
+openssl pkey -in release-private.pem -pubout -outform DER | openssl base64 -A; echo
+
+# Feed-Schlüssel (privater Teil geht auf den Webserver, Schritt 3)
+openssl genpkey -algorithm ed25519 -out feed-private.pem
+openssl pkey -in feed-private.pem -pubout -outform DER | openssl base64 -A; echo
+```
+
+Die beiden `openssl pkey … | openssl base64 -A`-Zeilen geben je **eine Zeile Base64** aus
+(`MCowBQYDK2VwAyEA…`, 60 Zeichen): der öffentliche Schlüssel im Format X.509
+SubjectPublicKeyInfo, genau das, was `BuildInfo` liest. Diese zwei Zeilen werden in Schritt 4
+eingetragen. Die `.pem`-Dateien sind die privaten Schlüssel.
+
+Danach:
+
+- Die privaten Schlüssel zusätzlich verschlüsselt sichern (Passwortverwaltung oder
+  verschlüsselter Datenträger). Gehen sie verloren, können bereits ausgelieferte Clients nur
+  noch mit einem Update aus anderer Quelle weitergeführt werden (siehe „Wechsel“).
+- Die lokalen `.pem`-Dateien nach Schritt 2 und 3 löschen (`rm -P` auf macOS, `shred -u` unter
+  Linux), sofern die Sicherung steht.
+- Mit dem Signierskript eine Probe machen: `ED25519_SIGNING_KEY="$(cat release-private.pem)"
+  packaging/release/sign-ed25519.sh <Testdatei>` schreibt `<Testdatei>.sig`, prüft sich selbst
+  und gibt den Schlüssel nie aus.
+
+## 2. Das Secret `UPDATE_RELEASE_SIGNING_KEY` setzen
+
+Im offiziellen Repository unter **Settings → Secrets and variables → Actions → New repository
+secret**:
+
+- Name: `UPDATE_RELEASE_SIGNING_KEY`
+- Wert: der gesamte Inhalt von `release-private.pem`, einschließlich der Zeilen
+  `-----BEGIN PRIVATE KEY-----` und `-----END PRIVATE KEY-----`.
+
+Oder über die Befehlszeile, ohne dass der Schlüssel in der Shell-Historie landet:
+
+```sh
+gh secret set UPDATE_RELEASE_SIGNING_KEY --repo HamRadioOnline/kst4contest < release-private.pem
+```
+
+Was CI damit tut (`tagged-release.yml`, Job `release-tag`): `SHA256SUMS.txt` aus den
+Release-Artefakten bilden, mit `packaging/release/sign-ed25519.sh` zu `SHA256SUMS.txt.sig`
+signieren und beide ans Release hängen; zusätzlich den Ausweich-Feed
+`kst4ContestVersionInfo.xml` zu `kst4ContestVersionInfo.xml.sig`. Das Secret wird nur als
+Umgebungsvariable `ED25519_SIGNING_KEY` an diesen Schritten übergeben, nie als Argument.
+
+- **Stable-Tag ohne das Secret:** der Lauf bricht früh ab (Job `build-values`).
+- **Beta-Tag und manueller Lauf ohne das Secret:** Warnung; die Prüfsummen bleiben unsigniert,
+  und das Release ist nicht automatisch ladbar.
+
+## 3. Feed-Schlüssel und Signierzeile auf dem Webserver
+
+Der private Feed-Schlüssel liegt **nur auf dem Webserver**, außerhalb des Repositorys und
+außerhalb von `/srv/www`, lesbar nur für den Benutzer, der das Deploy-Skript ausführt:
+
+```sh
+sudo install -d -m 0750 -o root -g <deploy-gruppe> /etc/kst4contest-feed
+sudo install -m 0400 -o <deploy-benutzer> -g <deploy-gruppe> feed-private.pem \
+    /etc/kst4contest-feed/feed-signing.pem
+```
+
+Im Deploy-Skript `/srv/scripts/deploy-kst4contest-website.sh` kommt die Signierzeile aus dem
+Checkout-Wurzelverzeichnis `/srv/git/kst4contest` **nach dem Website-Bau** und **vor** der
+Synchronisation nach `/srv/www/kst4contest/current`:
+
+```sh
+ED25519_SIGNING_KEY="$(cat /etc/kst4contest-feed/feed-signing.pem)" \
+    packaging/release/sign-ed25519.sh website/_site/kst4ContestVersionInfo.xml
+```
+
+Das Skript schreibt `website/_site/kst4ContestVersionInfo.xml.sig`. Danach darf nichts mehr die
+XML-Datei verändern, denn die Signatur gilt für ihre genauen Bytes. Schlägt das Signieren fehl,
+muss das Deploy-Skript vor der Synchronisation abbrechen (`set -e`), damit der alte Feed mit
+seiner passenden Signatur stehen bleibt. Fehlt die Schlüsseldatei, entsteht keine `.sig`; neue
+Clients fallen dann auf den Ausweich-Feed am Release zurück. Mehr dazu und eine Prüfung mit
+`curl` und `openssl` steht in `website/ops/analytics/README.md`, Abschnitt „Update feed
+signature“.
+
+## 4. Die öffentlichen Schlüssel als Standardwerte in `core/build.gradle.kts`
+
+In `core/build.gradle.kts`, Task `generateBuildInfo`, ersetzt man die beiden leeren Standardwerte
+durch die Base64-Zeilen aus Schritt 1 und entfernt den Kommentar, dass die Schlüssel noch nicht
+existieren:
+
+```kotlin
+property("updateReleaseKey", value("updateReleaseKey", provider { "<öffentlicher Release-Schlüssel, Base64>" }))
+property("updateFeedKey", value("updateFeedKey", provider { "<öffentlicher Feed-Schlüssel, Base64>" }))
+```
+
+Als Gradle-Standard erreichen die Schlüssel jeden offiziellen Build (alle Workflows, die PKGBUILDs,
+das DMG-Skript) und lokale Builds, ohne dass ein Workflow sie setzen muss. `BuildInfo` verwirft
+einen ungültigen Schlüssel mit einer Logzeile und behandelt ihn dann wie einen leeren.
+Anschließend `./gradlew :core:test` laufen lassen und als Zweig/PR mergen; der erste Stable-Tag
+trägt die Schlüssel dann im JAR.
+
+## 5. Forks
+
+Ein Fork baut seine eigenen Releases und braucht seine eigenen Schlüssel. Er setzt unter
+**Settings → Secrets and variables → Actions → Variables**:
+
+| Variable | Bedeutung |
+|---|---|
+| `UPDATE_FEED_URL` | https-Feed des Forks; leer oder nicht gesetzt: nur der Ausweich-Feed am Release des Forks |
+| `UPDATE_RELEASE_KEY` | öffentlicher Release-Schlüssel des Forks (Base64, X.509) |
+| `UPDATE_FEED_KEY` | öffentlicher Feed-Schlüssel des Forks (Base64, X.509) |
+
+und als **Secret** `UPDATE_RELEASE_SIGNING_KEY` den privaten Release-Schlüssel des Forks.
+Fehlen die Variablen, sind sie leer; der Fork-Build enthält dann keine Schlüssel und findet nach
+der Tabelle oben keine Updates. Im offiziellen Repository werden die drei Variablen ignoriert.
+Die Regel steht einmal in `packaging/release/gradle-build-values.sh`.
+
+## 6. Wechsel der Schlüssel
+
+Jeder Client trägt genau **einen** öffentlichen Schlüssel je Pfad im JAR und kennt keinen
+zweiten. Deshalb gilt:
+
+**Feed-Schlüssel (planmäßiger Wechsel oder Verdacht auf Verlust des Webservers).**
+
+1. Neues Paar erzeugen (Schritt 1) und den neuen privaten Schlüssel auf den Webserver legen.
+2. Den neuen öffentlichen Schlüssel als Standard `updateFeedKey` eintragen und mit dem
+   nächsten Release ausliefern.
+3. Den Server erst auf den neuen Schlüssel umstellen, wenn dieses Release erschienen ist.
+   Clients mit dem alten Schlüssel lehnen den Website-Feed dann als ungültig ab und lesen den
+   Ausweich-Feed am GitHub-Release (mit dem Release-Schlüssel signiert); sie verlieren also
+   nichts, nur den Weg über die Website.
+4. Den alten privaten Schlüssel auf dem Server vernichten.
+
+**Release-Schlüssel (planmäßiger Wechsel).**
+
+1. Neues Paar erzeugen. Das Release **N**, das den neuen öffentlichen Schlüssel als
+   `updateReleaseKey` trägt, wird noch mit dem **alten** privaten Schlüssel signiert, damit die
+   installierten Clients (alter Schlüssel) es laden können.
+2. Erst ab Release **N+1** im Secret `UPDATE_RELEASE_SIGNING_KEY` den neuen privaten Schlüssel
+   verwenden. Clients, die noch auf einem Stand vor N stehen und N+1 erreichen wollen, müssen
+   erst N installieren.
+3. Den alten privaten Schlüssel vernichten, sobald N+1 erschienen ist.
+
+**Release-Schlüssel kompromittiert oder verloren.** Das Secret sofort löschen, ein neues Paar
+erzeugen und das nächste Release mit dem neuen öffentlichen Schlüssel bauen. Installierte Clients
+vertrauen weiter dem alten Schlüssel und können dieses Release **nicht** automatisch laden. Es
+muss über die Release-Seite von Hand installiert werden, und die Ankündigung (Website, Gruppe)
+muss das sagen. Solange der alte Schlüssel in Umlauf sein könnte, ist ein In-App-Update auf
+Altclients nicht vertrauenswürdig.
+
+## 7. `EXPECTED_WINDOWS_PUBLISHER` nach dem ersten signierten Release füllen
+
+Die Konstante `UpdateLauncher.EXPECTED_WINDOWS_PUBLISHER`
+(`core/src/main/java/kst4contest/service/update/UpdateLauncher.java`) ist leer. Solange sie
+leer ist, besteht keine Authenticode-Prüfung, und Windows-Nutzer bekommen nur den manuellen Weg
+(Ordner öffnen, Installer selbst starten). Nach dem ersten Release, das `windows-package.yml` mit
+dem Certum-Zertifikat signiert hat:
+
+1. Im Lauf von `windows-package.yml` (oder des Release-Laufs, der sie aufruft) im Verify-Schritt
+   die Zeile `…: signed by <Subject>` für das MSI suchen. `<Subject>` ist der gesuchte Text,
+   zeichengenau, einschließlich Leerzeichen, Kommas und Groß-/Kleinschreibung.
+2. Alternativ unter Windows: `(Get-AuthenticodeSignature .\KST4Contest-v1.50.0-windows-x64.msi)
+   .SignerCertificate.Subject`.
+3. Den Wert unverändert als Wert der Konstante eintragen. Ein Zertifikatswechsel mit neuem
+   Subject braucht ein App-Update, das den neuen Wert enthält; bis dahin fällt die Prüfung auf
+   den manuellen Weg zurück.
+4. `UpdateLauncherTest` laufen lassen und mit dem nächsten Release ausliefern.
+
+## 8. `windows-package.yml` einmal von Hand starten
+
+Vor dem Merge, ohne Veröffentlichung (Spec „Verifikation“ Punkt 6): unter **Actions →
+windows-package → Run workflow** den Zweig `feature/61-auto-update` wählen und die Voreinstellungen
+lassen (`app_version` leer ergibt `<composePackageVersion>-dev`). Prüfen:
+
+- Job `build-values` ist grün und gibt die Gradle-Argumente aus.
+- Der Schritt „Mark the MSI image as windows-msi“ ist grün (er bricht ab, wenn nicht genau eine
+  `windows-zip`-Zeile da war).
+- Der Verify-Job meldet `windows-zip` in der `.cfg` des ZIP, `windows-msi` in der `.cfg` des
+  administrativ entpackten MSI und in beiden genau eine JAR mit `build-info.properties`, die
+  `appVersion=<erwartet>` trägt.
+- Die Signaturzeilen nennen das Certum-Subject (Quelle für Schritt 7).
+
+## Manuelle Prüfungen vor Merge und Release
+
+Diese Punkte können CI und die Tests nicht ersetzen. Sie sind der Grund, warum der Zweig erst
+nach ihnen gemergt beziehungsweise veröffentlicht wird. Das Ergebnis jeweils im PR notieren.
+
+### Vor dem Merge
+
+1. **PowerShell-Schritte in CI.** Schritt 8 oben: die neuen `pwsh`-Schritte (Umschreiben der
+   `.cfg`, Verify-Funktionen) sind lokal nie gelaufen, weil `pwsh` fehlte. Der erste echte Lauf
+   ist die einzige Prüfung.
+2. **MSI-Helfer auf echtem Windows.** Mit einem Test-MSI aus einem Lauf nach Schritt 8, einer
+   installierten Vorversion und einer Build-Variante mit passendem `EXPECTED_WINDOWS_PUBLISHER`
+   beziehungsweise einem Test-Zertifikat:
+   - **UAC mit `/qb`.** Das MSI ist pro Benutzer; es darf **keine** UAC-Abfrage kommen. Kommt eine,
+     ist die Installation etwa für alle Benutzer eingerichtet worden oder der Aufruf stimmt nicht.
+     Die Fortschrittsanzeige des Windows Installers (`/qb`) ist dagegen erwartet.
+   - **Authenticode offline.** Netzwerk trennen und den Ablauf starten. Die Prüfung
+     (`Get-AuthenticodeSignature`) kann ohne Netz auf Sperrlisten warten; die feste Grenze im
+     Client ist 30 s (`VERIFY_TIMEOUT_SECONDS`). Messen, wie lange die Prüfung ohne Netz braucht.
+     Liegt sie dauerhaft über 30 s, bekommen Offline-Nutzer immer den manuellen Weg, und das
+     Zeitlimit muss neu beurteilt werden.
+   - **Kein Konsolenfenster.** Weder beim Prüfaufruf noch beim abgelösten Helfer darf ein
+     PowerShell-Fenster aufblitzen. Der Code setzt dafür kein eigenes Flag; er verlässt sich darauf,
+     dass Java Kindprozesse einer Anwendung ohne Konsole ohne Fenster startet. Das ist hier zu bestätigen.
+   - Der Helfer wartet auf das Prozessende, installiert danach und schreibt
+     `kst4contest-update-helper.log` und `kst4contest-msi-install.log` unter
+     `%USERPROFILE%\.praktiKST\updates\`. Läuft der Prozess nach der Wartezeit noch, muss er
+     mit Exit-Code 4 abbrechen, ohne zu installieren.
+3. **Echter Netz-Timeout beim Feed.** Eine Build-Variante mit unerreichbarer Feed-URL starten,
+   etwa mit `-PupdateFeedUrl=https://10.255.255.1/kst4ContestVersionInfo.xml` und den
+   öffentlichen **Test**-Schlüsseln aus `core/src/test/resources/update/keys/` für
+   `-PupdateReleaseKey` und `-PupdateFeedKey` (leere Schlüssel würden die Abfrage überspringen und
+   nichts prüfen). Erwartet: die Oberfläche erscheint ohne Verzögerung und ohne Meldung, im Log
+   steht der Fehlschlag (Zeitüberschreitung nach höchstens 15 s je Quelle), die zwischengespeicherte
+   Feed-Datei bleibt unverändert.
+4. **Contest-Regel live.** Mit einem Build, der ein Update findet (eigener https-Feed mit
+   Test-Schlüsseln, oder nach den Schritten 1 bis 4 und dem ersten Release ein Build mit
+   `-PappVersion=1.49.0`): Der Hinweis in der Statusleiste erscheint bei getrennter Verbindung. Beim
+   Verbinden, Online und Wiederverbinden verschwindet er, und in einem offenen Update-Fenster sind
+   **Herunterladen** und **Jetzt beenden und aktualisieren** gesperrt. Nach dem Trennen kehrt der
+   Hinweis zurück. Ein bereits laufender Download wird beim Verbinden nicht abgebrochen.
+
+### Erst nach dem ersten Tag möglich (Spec „Verifikation“ Punkt 7)
+
+- `SHA256SUMS.txt` und `SHA256SUMS.txt.sig` am Release; `kst4ContestVersionInfo.xml.sig` daneben.
+- Signierter Feed auf der Website (Prüfung mit `curl` und `openssl`, siehe
+  `website/ops/analytics/README.md`) und `<updatePackages>` im Feed.
+- `EXPECTED_WINDOWS_PUBLISHER` gegen das echte Zertifikat (Schritt 7).
+- MSI-Upgrade über eine installierte Vorversion.
+- AppImage-Austausch mit `<name>.old`.
+- DMG unter Rosetta (`arm64`-Paket auf einem Apple-Silicon-Mac, der als `x86_64` startet, und
+  umgekehrt).
+- Absichtlich falsche Prüfsumme beziehungsweise Signatur: keine Zieldatei im Ordner `updates`,
+  kein Start (Spec Punkt 5; die Tests decken das ab, ein Lauf am echten Release schließt die Lücke).
+
+`packaging/release/test-release-scripts.sh` prüft die Release-Skripte lokal (mit
+`RUN_JAVA_TEST=1` auch gegen den Java-Verifizierer); es läuft nicht in CI.

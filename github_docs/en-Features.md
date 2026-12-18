@@ -1145,3 +1145,39 @@ missing is written as a worksheet to
 the English text as the value, ready to fill in.
 
 German is held complete by a test because it is shipped. A contributed language is not.
+
+## Update Function (from v1.50)
+
+KST4Contest looks for a newer Stable release at startup and, with your consent, can download, verify and start it. Which installation types do that themselves and what happens for the others is described in the [installation guide](en-Installation#updates).
+
+### Flow
+
+1. At startup, at most once per 24 hours, KST4Contest fetches the update information in the background. The website feed is tried first, then the feed attached to the GitHub release on failure, and finally the last stored copy. A feed without a valid signature counts as a failure. Without a network the check stays silent; the interface starts without delay and without a message.
+2. If a newer version exists, the status bar shows "KST4Contest 1.x.y available". Clicking it opens the update window. A stored copy older than 14 days triggers no indicator. Installations that do not download anything themselves (Flatpak, Debian, Fedora, Arch, unknown installation type) see the indicator as well; their window names only the command or the release page.
+3. **Download** loads the package, shows the progress and can be ended with **Cancel**. Afterwards the checksum is verified against the signed `SHA256SUMS.txt` of the release.
+4. **Exit and update now** first stores open settings, asks for confirmation if a connection exists and then runs the action of the installation type (MSI installer, replace the AppImage, open the DMG). If the preparation fails, KST4Contest keeps running and names the reason.
+5. **Hide for this session** removes the indicator from the status bar until the next start.
+
+### Contest Rule
+
+While KST4Contest is connecting to ON4KST, holding the connection or re-establishing it after a drop, the status bar indicator is hidden and **Download** and **Exit and update now** are locked; an open window shows this. A download that is already running continues. The indicator reappears only after the connection has been closed.
+
+### Switching It Off
+
+The switch **Check for updates at startup** in the **Notification** tab (see [Configuration](en-Configuration#update-check-at-startup)) prevents the check at startup. **Info → Check for updates...** checks by hand at any time, ignores the 24-hour rhythm and always shows a result.
+
+### What Is Stored
+
+- Downloaded packages, the installation log and helper files are stored under `~/.praktiKST/updates/`.
+- The timestamp of the last successful check (`last-check`) is shared by all operator profiles.
+- The copy of the update information stays as `~/.praktiKST/kst4ContestVersionInfo.xml`.
+
+### Privacy
+
+Every request of the update function carries the user agent `KST4Contest/<version>`; apart from the technically necessary IP address, no information about the user is sent. The website's privacy policy describes what the web server logs of it; the downloads go through GitHub.
+
+### Limits
+
+- Stable releases are offered; Beta and Nightly have no channel of their own. An installed beta (`-rc`, `-beta`) is offered the Stable version of the same number, a nightly or self-built state only a higher version number.
+- Each source is asked only with its matching public key from the build. Without the key for checksums you get the hint but no download. Without both keys, for example in a self-built state, KST4Contest finds no updates; a manual check then reports in the window that this build has no key for the update check.
+- On Windows, the first releases may still lack the stored installer publisher; the manual way (open the folder, start the installer yourself) then remains.
