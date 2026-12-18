@@ -137,6 +137,9 @@ class UpdateLauncherTest {
         assertEquals("4242", launch.env.get("KST4C_UPDATE_PID"));
         assertEquals(PUBLISHER, launch.env.get("KST4C_UPDATE_PUBLISHER"));
         assertTrue(launch.env.get("KST4C_UPDATE_LOG").startsWith(updates.toAbsolutePath().toString()));
+        String helperLog = launch.env.get("KST4C_UPDATE_HELPER_LOG");
+        assertTrue(helperLog.startsWith(updates.toAbsolutePath().toString()));
+        assertFalse(launch.command.stream().anyMatch(c -> c.contains(helperLog)));
         for (String part : launch.command) {
             assertFalse(part.contains(updates.toString()), "no path in the command list");
             assertFalse(part.contains(sha(msi)), "no hash in the command list");
@@ -161,7 +164,9 @@ class UpdateLauncherTest {
     void missingOrRelativeSystemRootGivesManualPath() throws Exception {
         Path msi = download("a.msi", "x");
         for (Map<String, String> env : List.of(Map.<String, String>of(), Map.of("SystemRoot", "Windows"),
-                Map.of("SystemRoot", "\\Windows"))) {
+                Map.of("SystemRoot", "\\Windows"),
+                Map.of("SystemRoot", "\\\\host\\share"), Map.of("SystemRoot", "\\\\?\\C:\\Windows"),
+                Map.of("SystemRoot", "\\\\.\\C:\\Windows"))) {
             UpdateLaunchPlan plan = launcher(PUBLISHER, null, env, Files::move)
                     .prepare(PackageType.WINDOWS_MSI, msi, sha(msi));
             assertFalse(plan.ok());
@@ -374,5 +379,43 @@ class UpdateLauncherTest {
             assertArrayEquals(script.getBytes(StandardCharsets.UTF_16LE),
                     Base64.getDecoder().decode(WindowsScripts.encoded(res)));
         }
+    }
+
+    @Test
+    void installScriptOrderAndLogging() {
+        String script = WindowsScripts.load(WindowsScripts.INSTALL_MSI);
+        int wait = script.indexOf("Wait-Process");
+        int alive = script.indexOf("Get-Process");
+        int hash = script.indexOf("Get-FileHash");
+        int sig = script.indexOf("Get-AuthenticodeSignature");
+        int msi = script.indexOf("msiexec.exe");
+        assertTrue(wait > 0 && wait < alive && alive < hash && hash < sig && sig < msi, "step order");
+        assertTrue(script.contains("-PassThru"));
+        assertTrue(script.contains("Add-Content -LiteralPath $env:KST4C_UPDATE_HELPER_LOG"));
+        // The single real exit lives in Finish, which logs first; every other path calls Finish.
+        int finish = script.indexOf("function Finish");
+        int exit = script.indexOf("exit $Code");
+        assertTrue(finish > 0 && exit > finish);
+        assertEquals(exit, script.lastIndexOf("exit $"), "no other exit statement");
+        assertTrue(script.indexOf("Write-HelperLog", finish) < exit, "Finish logs before exiting");
+        assertTrue(script.contains("Finish 4"));
+        assertTrue(script.contains("$_.Exception.Message"));
+    }
+
+    @Test
+    void scriptsAvoidDynamicExecution() {
+        for (String res : List.of(WindowsScripts.VERIFY, WindowsScripts.INSTALL_MSI)) {
+            String script = WindowsScripts.load(res).toLowerCase();
+            assertFalse(script.contains("invoke-expression"));
+            assertFalse(script.contains("iex "));
+            assertFalse(script.contains("$args"));
+        }
+    }
+
+    @Test
+    void verifyScriptComparesStatusAndSubject() {
+        String script = WindowsScripts.load(WindowsScripts.VERIFY);
+        assertTrue(script.contains("$signature.Status -eq 'Valid'"));
+        assertTrue(script.contains("$signature.SignerCertificate.Subject -eq $env:KST4C_UPDATE_PUBLISHER"));
     }
 }

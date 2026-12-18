@@ -40,11 +40,13 @@ public final class UpdateLauncher {
     static final String ENV_PID = "KST4C_UPDATE_PID";
     static final String ENV_PUBLISHER = "KST4C_UPDATE_PUBLISHER";
     static final String ENV_LOG = "KST4C_UPDATE_LOG";
+    static final String ENV_HELPER_LOG = "KST4C_UPDATE_HELPER_LOG";
+    static final String HELPER_LOG_NAME = "kst4contest-update-helper.log";
     static final String MSI_LOG_NAME = "kst4contest-msi-install.log";
 
     private static final String POWERSHELL_RELATIVE = "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
-    /** Drive-letter or UNC root without control characters. */
-    private static final Pattern ABSOLUTE_WINDOWS_DIR = Pattern.compile("^(?:[A-Za-z]:[\\\\/]|\\\\\\\\)[^\\p{Cntrl}]+$");
+    /** Drive-letter path without control characters; UNC and device paths are refused. */
+    private static final Pattern ABSOLUTE_WINDOWS_DIR = Pattern.compile("^[A-Za-z]:[\\\\/][^\\p{Cntrl}]+$");
     private static final long VERIFY_TIMEOUT_SECONDS = 30;
 
     /** The single place where files are moved; tests replace it to inject failures. */
@@ -145,6 +147,7 @@ public final class UpdateLauncher {
         environment.put(ENV_PID, Long.toString(ownPid));
         environment.put(ENV_PUBLISHER, publisher);
         environment.put(ENV_LOG, updatesDir.resolve(MSI_LOG_NAME).toString());
+        environment.put(ENV_HELPER_LOG, updatesDir.resolve(HELPER_LOG_NAME).toString());
         return UpdateLaunchPlan.exiting(() -> starter.start(command, Map.copyOf(environment)));
     }
 
