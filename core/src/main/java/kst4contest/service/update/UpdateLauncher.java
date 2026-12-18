@@ -118,8 +118,9 @@ public final class UpdateLauncher {
 
     private UpdateLaunchPlan prepareLocked(PackageType type, Path file, String expectedSha256) {
         Path abs = file.toAbsolutePath().normalize();
-        if (!insideUpdatesDir(abs) || abs.getFileName() == null
-                || !UpdateDownloadPolicy.isValidFileName(abs.getFileName().toString(), type.feedPackage())) {
+        Path name = abs.getFileName();
+        if (name == null || !insideUpdatesDir(abs)
+                || !UpdateDownloadPolicy.isValidFileName(name.toString(), type.feedPackage())) {
             // Defence in depth: only a package the download service wrote can be launched.
             return UpdateLaunchPlan.failed(UpdateError.POLICY, null);
         }
