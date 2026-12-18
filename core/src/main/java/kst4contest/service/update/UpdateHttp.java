@@ -6,6 +6,7 @@ import kst4contest.service.update.model.UpdateError;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
@@ -97,12 +98,34 @@ public final class UpdateHttp {
         return out.toByteArray();
     }
 
+    /** Receives the running byte total while a body is copied; may abort the copy by throwing. */
+    @FunctionalInterface
+    public interface BodyProgress {
+        void accept(long totalBytes) throws IOException;
+    }
+
     /**
      * Like {@link #readLimited} but aborts when no byte arrives within the stall limit: a watchdog closes the
      * stream, the blocked read fails and the call throws {@link UpdateError#TIMEOUT}. The watchdog thread is
      * gone when this method returns.
      */
     public byte[] readBody(InputStream in, long maxBytes) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        copyBody(in, out, maxBytes, null);
+        return out.toByteArray();
+    }
+
+    /**
+     * Streams {@code in} to {@code out} with the same stall watchdog as {@link #readBody}. Fails with
+     * {@link UpdateError#TOO_LARGE} on the byte after {@code maxBytes}, with {@link UpdateError#TIMEOUT} on a
+     * stall and with {@link UpdateError#NETWORK} when a read fails. A failing write is passed on as the plain
+     * {@link IOException} it is. Does not close either stream.
+     *
+     * @param progress called after every chunk with the bytes copied so far; may be {@code null}
+     * @return the number of bytes copied
+     */
+    public long copyBody(InputStream in, OutputStream out, long maxBytes, BodyProgress progress)
+            throws IOException {
         long stallNanos = stallTimeout.toNanos();
         long[] lastProgress = {System.nanoTime()};
         AtomicBoolean stalled = new AtomicBoolean();
@@ -122,11 +145,21 @@ public final class UpdateHttp {
             }
         }, checkMillis, checkMillis, TimeUnit.MILLISECONDS);
         try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
             long total = 0;
-            int n;
-            while ((n = in.read(buffer)) != -1) {
+            while (true) {
+                int n;
+                try {
+                    n = in.read(buffer);
+                } catch (IOException e) {
+                    if (stalled.get()) {
+                        throw new UpdateHttpException(UpdateError.TIMEOUT, "Body stalled", e);
+                    }
+                    throw new UpdateHttpException(UpdateError.NETWORK, "Network error: " + e.getMessage(), e);
+                }
+                if (n == -1) {
+                    break;
+                }
                 synchronized (lastProgress) {
                     lastProgress[0] = System.nanoTime();
                 }
@@ -135,18 +168,14 @@ public final class UpdateHttp {
                     throw new UpdateHttpException(UpdateError.TOO_LARGE, "Response exceeds " + maxBytes + " bytes");
                 }
                 out.write(buffer, 0, n);
+                if (progress != null) {
+                    progress.accept(total);
+                }
             }
             if (stalled.get()) {
                 throw new UpdateHttpException(UpdateError.TIMEOUT, "Body stalled");
             }
-            return out.toByteArray();
-        } catch (UpdateHttpException e) {
-            throw e;
-        } catch (IOException e) {
-            if (stalled.get()) {
-                throw new UpdateHttpException(UpdateError.TIMEOUT, "Body stalled", e);
-            }
-            throw new UpdateHttpException(UpdateError.NETWORK, "Network error: " + e.getMessage(), e);
+            return total;
         } finally {
             watchdog.shutdownNow();
         }

@@ -1,0 +1,128 @@
+package kst4contest.service.update;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.channels.FileLock;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+class UpdateStorageTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-18T12:00:00Z");
+
+    @TempDir
+    Path dir;
+
+    private UpdateStorage storage() throws Exception {
+        Files.createDirectories(dir.resolve("updates"));
+        return new UpdateStorage(dir.resolve("updates"), Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void secondLockFails() throws Exception {
+        UpdateStorage a = storage();
+        UpdateStorage b = storage();
+        Optional<FileLock> first = a.tryLock();
+        assertTrue(first.isPresent());
+        try {
+            assertTrue(b.tryLock().isEmpty());
+        } finally {
+            first.get().acquiredBy().close();
+        }
+        Optional<FileLock> again = b.tryLock();
+        assertTrue(again.isPresent());
+        again.get().acquiredBy().close();
+    }
+
+    @Test
+    void cleanUpKeepsCurrentRemovesOthers() throws Exception {
+        UpdateStorage s = storage();
+        Path keep = s.target("KST4Contest-1.50.0.msi");
+        Path other = s.target("KST4Contest-1.49.0.msi");
+        Files.write(keep, new byte[]{1});
+        Files.write(other, new byte[]{2});
+        Path freshTemp = s.newTempFile();
+        FileLock lock = s.tryLock().orElseThrow();
+        lock.acquiredBy().close();
+
+        s.cleanUp(Optional.of("KST4Contest-1.50.0.msi"));
+
+        assertTrue(Files.exists(keep));
+        assertFalse(Files.exists(other));
+        assertTrue(Files.exists(freshTemp), "a fresh temp file may belong to a running download");
+        assertTrue(Files.exists(dir.resolve("updates").resolve(".lock")));
+    }
+
+    @Test
+    void cleanUpWithoutKeepRemovesAllPackages() throws Exception {
+        UpdateStorage s = storage();
+        Path p = s.target("a.msi");
+        Files.write(p, new byte[]{1});
+        s.cleanUp(Optional.empty());
+        assertFalse(Files.exists(p));
+    }
+
+    @Test
+    void oldTempFilesRemoved() throws Exception {
+        UpdateStorage s = storage();
+        Path old = s.newTempFile();
+        Files.setLastModifiedTime(old, FileTime.from(NOW.minus(Duration.ofDays(1)).minusSeconds(60)));
+        Path young = s.newTempFile();
+        Files.setLastModifiedTime(young, FileTime.from(NOW.minus(Duration.ofHours(23))));
+
+        s.cleanUp(Optional.empty());
+
+        assertFalse(Files.exists(old));
+        assertTrue(Files.exists(young));
+    }
+
+    @Test
+    void newTempFilesAreUnique() throws Exception {
+        UpdateStorage s = storage();
+        Path a = s.newTempFile();
+        Path b = s.newTempFile();
+        assertNotEquals(a, b);
+        assertEquals(dir.resolve("updates").toAbsolutePath().normalize(), a.toAbsolutePath().getParent());
+    }
+
+    @Test
+    void symlinkIsNotRegular() throws Exception {
+        Path real = Files.write(dir.resolve("real.bin"), new byte[]{1});
+        Path link = dir.resolve("link.bin");
+        try {
+            Files.createSymbolicLink(link, real);
+        } catch (UnsupportedOperationException | java.io.IOException e) {
+            assumeTrue(false, "symbolic links not available");
+        }
+        assertTrue(UpdateStorage.isRegularNonLink(real));
+        assertFalse(UpdateStorage.isRegularNonLink(link));
+        assertFalse(UpdateStorage.isRegularNonLink(dir.resolve("missing")));
+        assertFalse(UpdateStorage.isRegularNonLink(dir));
+    }
+
+    @Test
+    void targetRejectsNamesOutsideTheFolder() throws Exception {
+        UpdateStorage s = storage();
+        assertThrows(IllegalArgumentException.class, () -> s.target("..\\x"));
+        assertThrows(IllegalArgumentException.class, () -> s.target("../x.msi"));
+        assertThrows(IllegalArgumentException.class, () -> s.target(".hidden"));
+        assertThrows(IllegalArgumentException.class, () -> s.target("C:evil.msi"));
+        assertThrows(IllegalArgumentException.class, () -> s.target(null));
+        assertEquals(dir.resolve("updates").resolve("ok-1.msi").toAbsolutePath().normalize(),
+                s.target("ok-1.msi"));
+    }
+}
