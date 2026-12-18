@@ -2440,9 +2440,29 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 					return launcher.prepare(installedType, file, sha256);
 				},
 				this::onUpdateKeptRunning,
-				// Same rule that disables the button, read again on the event thread after
-				// the preparation: a connection made meanwhile cancels the exit.
-				updateWindowState::getActionsEnabled);
+				// Read again on the event thread after the preparation: a connection made
+				// meanwhile, or a profile switch to another runtime, cancels the exit. The
+				// controller is asked directly; the window state only mirrors it.
+				() -> {
+					Kst4ContestApplication current = ApplicationRuntimeLauncher.getCurrent();
+					ChatController controller = current == null ? null : current.chatcontroller;
+					return updateWindowState.getActionsEnabled() && updateExitStillAllowed(this, current,
+							controller == null ? null : controller.getOn4KstConnectionState());
+				});
+	}
+
+	/**
+	 * The last check before an update exit shuts the application down: the runtime that
+	 * started the exit must still be the live one -- after a profile switch the shutdown would
+	 * hit the new runtime -- and its controller must not be connecting, connected or
+	 * reconnecting.
+	 *
+	 * @param self    the runtime that started the exit
+	 * @param current the live runtime now
+	 * @param state   the ON4KST state of the live runtime's controller; null counts as disconnected
+	 */
+	static boolean updateExitStillAllowed(Object self, Object current, On4KstConnectionState state) {
+		return current != null && current == self && (state == null || !state.isConnectionAttemptActive());
 	}
 
 	/**
