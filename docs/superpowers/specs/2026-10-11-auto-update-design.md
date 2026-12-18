@@ -412,7 +412,9 @@ Verhalten:
   dritte Feld explizit leer statt `null`.
 - **Paketauswahl.** Zur erkannten Installationsart das passende `<updatePackage>`; bei
   macOS nach der echten Architektur: `os.arch`, unter Rosetta (`sysctl.proc_translated`
-  gleich 1) `arm64`. `WINDOWS_ZIP` wählt das `windows-msi`-Paket.
+  gleich 1) `arm64`. `WINDOWS_ZIP` wählt das `windows-msi`-Paket. Ohne
+  `updateReleaseKey` wird kein Paket gewählt (nur Hinweis): `SHA256SUMS.txt` wäre nicht
+  prüfbar, und jeder Download endete in `CHECKSUM_MISSING`.
 
 ---
 

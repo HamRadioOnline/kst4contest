@@ -339,10 +339,11 @@ public final class UpdateCheckService {
 
     /**
      * The package for this installation, or {@code null}: it must pass the package policy (type, name,
-     * size) and match the machine architecture.
+     * size) and match the machine architecture. A build without the release key offers none, because
+     * no {@code SHA256SUMS.txt} could be verified and every download would end in CHECKSUM_MISSING.
      */
     private UpdatePackageInfo selectPackage(List<UpdatePackageInfo> packages, PackageType installed) {
-        if (!installed.allowsDownload()) {
+        if (!installed.allowsDownload() || info.releaseKey().isEmpty()) {
             return null;
         }
         String wanted = wantedArchitecture(installed);

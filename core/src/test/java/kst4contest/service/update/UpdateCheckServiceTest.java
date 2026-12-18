@@ -85,9 +85,21 @@ class UpdateCheckServiceTest {
         }
     }
 
+    /** A build with the test release key, so packages can be offered. */
     private static BuildInfo build(String version) {
+        return build(version, true);
+    }
+
+    private static BuildInfo build(String version, boolean withReleaseKey) {
         Properties p = new Properties();
         p.setProperty("appVersion", version);
+        if (withReleaseKey) {
+            try {
+                p.setProperty("updateReleaseKey", TestSigning.releasePublicKeyBase64().trim());
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
         return BuildInfo.fromProperties(p);
     }
 
@@ -223,6 +235,21 @@ class UpdateCheckServiceTest {
             assertEquals(UpdateCheckState.UPDATE_AVAILABLE,
                     manual(service(source, installed, PackageType.WINDOWS_MSI)).state(), installed);
         }
+    }
+
+    @Test
+    void missingReleaseKeyGivesHintOnlyWithoutPackage() throws Exception {
+        // Without the release key no SHA256SUMS.txt can be verified, so a download would
+        // always end in CHECKSUM_MISSING: offer the release page only.
+        FakeFeedSource source = new FakeFeedSource();
+        source.fetchResult = network(feed("1.50.1", pkg(PackageType.WINDOWS_MSI, "x86_64")));
+        UpdateCheckService service = new UpdateCheckService(source, build("1.50.0", false),
+                typeOf(PackageType.WINDOWS_MSI), Clock.fixed(NOW, ZoneOffset.UTC), dir.resolve("last-check"),
+                direct(), () -> "amd64", () -> false);
+        UpdateCheckResult result = manual(service);
+        assertEquals(UpdateCheckState.HINT_ONLY, result.state());
+        assertTrue(result.selectedPackage().isEmpty());
+        assertEquals("1.50.1", result.latestVersion());
     }
 
     @Test
