@@ -79,6 +79,18 @@ class UpdateStorageTest {
     }
 
     @Test
+    void anUnexpectedRuntimeExceptionDoesNotLeaveTheFolderLockedForThisJvm() throws Exception {
+        UpdateStorage broken = storage();
+        broken.setChannelOpener(path -> {
+            throw new IllegalStateException("unexpected");
+        });
+        assertThrows(IllegalStateException.class, broken::tryLock);
+        // The JVM flag must be free again, otherwise every later caller in this JVM is locked out.
+        UpdateStorage.FolderLock lock = storage().tryLock().orElseThrow();
+        lock.close();
+    }
+
+    @Test
     void cleanUpKeepsCurrentRemovesOthers() throws Exception {
         UpdateStorage s = storage();
         Path keep = s.target("KST4Contest-1.50.0.msi");

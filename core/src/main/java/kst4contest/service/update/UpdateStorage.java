@@ -36,6 +36,15 @@ public class UpdateStorage {
     private final Path dir;
     private final Clock clock;
 
+    /** Opens the lock file; replaceable only so tests can make the open fail unexpectedly. */
+    @FunctionalInterface
+    interface ChannelOpener {
+        FileChannel open(Path lockFile) throws IOException;
+    }
+
+    private volatile ChannelOpener channelOpener =
+            lockFile -> FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+
     public UpdateStorage(Path updatesDir, Clock clock) {
         this.dir = updatesDir.toAbsolutePath().normalize();
         this.clock = clock;
@@ -91,22 +100,31 @@ public class UpdateStorage {
             return Optional.empty();
         }
         FileChannel channel = null;
+        boolean handedOut = false;
         try {
-            channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+            channel = channelOpener.open(lockFile);
             FileLock lock = channel.tryLock();
             if (lock == null) {
                 // Another process holds it; this JVM held nothing on the file, so closing is harmless.
-                closeQuietly(channel);
-                flag.set(false);
                 return Optional.empty();
             }
-            return Optional.of(new FolderLock(channel, flag));
+            Optional<FolderLock> held = Optional.of(new FolderLock(channel, flag));
+            handedOut = true;
+            return held;
         } catch (IOException | OverlappingFileLockException e) {
             LOG.log(Level.WARNING, "Could not lock the update folder", e);
-            closeQuietly(channel);
-            flag.set(false);
             return Optional.empty();
+        } finally {
+            // Every path without a returned lock, unexpected runtime exceptions included, frees the flag.
+            if (!handedOut) {
+                closeQuietly(channel);
+                flag.set(false);
+            }
         }
+    }
+
+    void setChannelOpener(ChannelOpener opener) {
+        this.channelOpener = opener;
     }
 
     /**
