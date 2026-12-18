@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Tests write-sha256sums.sh and sign-ed25519.sh with the public TEST key pair from
+# Tests write-sha256sums.sh, sign-ed25519.sh, gradle-build-values.sh and
+# check-release-keys.sh with the public TEST key pairs from
 # core/src/test/resources/update/keys (never a release key).
 #
 #   packaging/release/test-release-scripts.sh            shell checks only
@@ -157,6 +158,84 @@ if APP_VERSION=1.50.0 UPDATE_REPOSITORY=a/b bash "$SCRIPTS/gradle-build-values.s
 else
     pass "an unknown package type is refused"
 fi
+
+# --- check-release-keys.sh -----------------------------------------------------
+
+RELEASE_PUB="$(tr -d '[:space:]' < "$KEYS/test-release.pub.b64")"
+FEED_PUB="$(tr -d '[:space:]' < "$KEYS/test-feed.pub.b64")"
+RELEASE_PEM="$(cat "$KEYS/test-release.key.pem")"
+FEED_PEM="$(cat "$KEYS/test-feed.key.pem")"
+
+# A copy of the two key lines of core/build.gradle.kts with chosen defaults.
+gradle_fixture() {
+    local file="$WORK/build-$1.gradle.kts"
+    {
+        printf '    property("updateReleaseKey", value("updateReleaseKey", provider { "%s" }))\n' "$2"
+        printf '    property("updateFeedKey", value("updateFeedKey", provider { "%s" }))\n' "$3"
+    } > "$file"
+    printf '%s' "$file"
+}
+
+# check_keys <expect: ok, or a fragment of the expected error> <description> <signing key PEM> <repository> <fork release> <fork feed> [gradle file]
+check_keys() {
+    local expect="$1" what="$2" pem="$3" repo="$4" fork_release="$5" fork_feed="$6" output status
+    shift 6
+    status=0
+    output="$(unset GITHUB_ACTIONS; ED25519_SIGNING_KEY="$pem" GITHUB_REPOSITORY="$repo" \
+        PREVIOUS_UPDATE_RELEASE_KEY="${PREVIOUS_KEY:-}" \
+        FORK_UPDATE_RELEASE_KEY="$fork_release" FORK_UPDATE_FEED_KEY="$fork_feed" \
+        FORK_UPDATE_FEED_URL="${FORK_FEED_URL:-}" \
+        bash "$SCRIPTS/check-release-keys.sh" "$@" 2>&1)" || status=$?
+    if [[ $output == *"PRIVATE KEY"* || $output == *"$(sed -n 2p "$KEYS/test-release.key.pem")"* ]]; then
+        fail "check-release-keys.sh printed the private key ($what)"
+    elif [[ $expect == ok && $status -eq 0 ]] \
+        || [[ $expect != ok && $status -ne 0 && $output == *"$expect"* ]]; then
+        pass "check-release-keys.sh: $what"
+    else
+        fail "check-release-keys.sh: $what (exit $status): $output"
+    fi
+}
+
+official="HamRadioOnline/kst4contest"
+check_keys ok "official repository, Gradle default matches the signing key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture match "$RELEASE_PUB" "$FEED_PUB")"
+check_keys "not the public half" "official repository, Gradle default is another key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture mismatch "$FEED_PUB" "$FEED_PUB")"
+check_keys "not the public half" "official repository, signing key does not match the Gradle default" \
+    "$FEED_PEM" "$official" "" "" "$(gradle_fixture match "$RELEASE_PUB" "$FEED_PUB")"
+check_keys "no release key" "official repository, empty release key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture norelease "" "$FEED_PUB")"
+check_keys "no feed key" "official repository, empty feed key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture nofeed "$RELEASE_PUB" "")"
+check_keys "no release key" "official repository, fork variables are ignored" \
+    "$RELEASE_PEM" "$official" "$RELEASE_PUB" "$FEED_PUB" "$(gradle_fixture empty "" "")"
+# The real file is only read here: the test key never matches its (official or empty)
+# default, so the check fails, but after reading the default rather than on the format.
+check_keys "Release key the build carries (defaults in core/build.gradle.kts)" \
+    "the real core/build.gradle.kts is readable" \
+    "$RELEASE_PEM" "$official" "" ""
+check_keys ok "fork, variables match the signing key" \
+    "$RELEASE_PEM" "someone/kst4contest" "$RELEASE_PUB" "$FEED_PUB" "$(gradle_fixture empty "" "")"
+check_keys "not the public half" "fork, release variable is another key" \
+    "$RELEASE_PEM" "someone/kst4contest" "$FEED_PUB" "$FEED_PUB" "$(gradle_fixture match "$RELEASE_PUB" "$FEED_PUB")"
+check_keys "no release key" "fork, empty release variable" \
+    "$RELEASE_PEM" "someone/kst4contest" "" "$FEED_PUB"
+FORK_FEED_URL="https://example.org/feed.xml" check_keys "no feed key" "fork with a website feed, empty feed variable" \
+    "$RELEASE_PEM" "someone/kst4contest" "$RELEASE_PUB" ""
+check_keys ok "fork without a website feed needs no feed key" \
+    "$RELEASE_PEM" "someone/kst4contest" "$RELEASE_PUB" ""
+# Rotation release N: the build carries the new key (here the feed test key), the
+# secret is still the old one, declared as the previous key.
+PREVIOUS_KEY="$RELEASE_PUB" check_keys ok "rotation, signed with the declared previous key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture rotation "$FEED_PUB" "$FEED_PUB")"
+PREVIOUS_KEY="$FEED_PUB" check_keys "not the public half" "rotation, signing key is neither key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture rotation "$FEED_PUB" "$FEED_PUB")"
+PREVIOUS_KEY="$RELEASE_PUB" check_keys "no release key" "rotation does not excuse an empty release key" \
+    "$RELEASE_PEM" "$official" "" "" "$(gradle_fixture norelease "" "$FEED_PUB")"
+check_keys "empty or unset" "empty signing key" \
+    "" "$official" "" "" "$(gradle_fixture match "$RELEASE_PUB" "$FEED_PUB")"
+check_keys "not a readable private key" "signing key that is no private key" \
+    "$RELEASE_PUB" "$official" "" "" "$(gradle_fixture match "$RELEASE_PUB" "$FEED_PUB")"
 
 if [[ "${RUN_JAVA_TEST:-0}" == 1 ]]; then
     if ./gradlew -q :core:test --tests 'kst4contest.service.update.UpdateSignatureVerifierTest.opensslSignatureVerifies' \

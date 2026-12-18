@@ -70,16 +70,25 @@ jobs:
           echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
 
       # The release job would fail on a stable tag without the signing key, after an
-      # hour of packaging. Find out now. Only whether the secret is set is checked.
-      - name: Check the release signing key for stable tags
+      # hour of packaging. Find out now -- and also whether the build will carry the
+      # public half of that key and a feed key: a release signed with a key no client
+      # knows is not downloadable in-app, and nothing else would notice. The keys are
+      # those the packaging jobs pass (Gradle defaults here, the UPDATE_* variables in
+      # a fork; see gradle-build-values.sh). Only public keys reach the log. Betas and
+      # dispatch runs skip this and only warn in the release job.
+      - name: Check the release signing key and the build keys for stable tags
         if: github.ref_type == 'tag' && !startsWith(github.ref_name, 'beta-')
         env:
           ED25519_SIGNING_KEY: ${{ secrets.UPDATE_RELEASE_SIGNING_KEY }}
+          # Set only for the one release of a key rotation (docs/RELEASE_SIGNING.md, 6).
+          PREVIOUS_UPDATE_RELEASE_KEY: ${{ vars.UPDATE_PREVIOUS_RELEASE_KEY }}
         run: |
+          set -euo pipefail
           if [[ -z "${ED25519_SIGNING_KEY:-}" ]]; then
             echo "::error::The secret UPDATE_RELEASE_SIGNING_KEY is not set; a stable release needs a signed SHA256SUMS.txt"
             exit 1
           fi
+          packaging/release/check-release-keys.sh core/build.gradle.kts
 
   # Same job as in pr-compile-check.yml, copied rather than shared: a reusable workflow
   # would be one more indirection to read, and the comments belong next to the steps they
@@ -1158,20 +1167,17 @@ jobs:
         env:
           EXPECTED_STABLE_VERSION: ${{ github.ref_name }}
 
-      - name: Attach verified version info to tagged release
-        run: >-
-          gh release upload "${GITHUB_REF_NAME}"
-          website/_site/kst4ContestVersionInfo.xml
-          --clobber
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       # The fallback feed at releases/latest/download is signed with the release key
       # (spec 1c); the website feed gets its own key on the web server (spec 1e). The
       # copy is signed outside website/_site, so the uploaded website artifact never
       # carries a release-key .sig next to the website feed. Same key policy as for
       # SHA256SUMS.txt.
-      - name: Sign and attach the fallback feed signature
+      #
+      # The stable release is already "latest" here (the feed needs the published
+      # release notes), so clients may read the fallback feed at any moment. The .sig
+      # goes up first and the XML -- the very bytes that were signed -- second: a client
+      # then sees either no feed yet or a feed with its signature, never an unsigned one.
+      - name: Sign and attach the fallback feed and its signature
         env:
           ED25519_SIGNING_KEY: ${{ secrets.UPDATE_RELEASE_SIGNING_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1185,6 +1191,7 @@ jobs:
               exit 1
             fi
             echo "::warning::UPDATE_RELEASE_SIGNING_KEY is not set; the fallback feed stays unsigned."
+            gh release upload "$REF_NAME" website/_site/kst4ContestVersionInfo.xml --clobber
             exit 0
           fi
           FEED_DIR="$RUNNER_TEMP/fallback-feed"
@@ -1193,6 +1200,7 @@ jobs:
           cp website/_site/kst4ContestVersionInfo.xml "$FEED_DIR/"
           packaging/release/sign-ed25519.sh "$FEED_DIR/kst4ContestVersionInfo.xml"
           gh release upload "$REF_NAME" "$FEED_DIR/kst4ContestVersionInfo.xml.sig" --clobber
+          gh release upload "$REF_NAME" "$FEED_DIR/kst4ContestVersionInfo.xml" --clobber
 
       - name: Upload verified website artifact
         uses: actions/upload-artifact@v7

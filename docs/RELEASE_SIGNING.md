@@ -87,6 +87,13 @@ signieren und beide ans Release hängen; zusätzlich den Ausweich-Feed
 Umgebungsvariable `ED25519_SIGNING_KEY` an diesen Schritten übergeben, nie als Argument.
 
 - **Stable-Tag ohne das Secret:** der Lauf bricht früh ab (Job `build-values`).
+- **Stable-Tag mit falschen Schlüsseln im Build:** ebenfalls früher Abbruch im Job `build-values`.
+  `packaging/release/check-release-keys.sh` leitet aus dem Secret den öffentlichen Schlüssel ab
+  und vergleicht ihn mit dem Release-Schlüssel, den der Build tragen wird (Standardwert aus
+  `core/build.gradle.kts`, im Fork die Variable `UPDATE_RELEASE_KEY`). Abbruch, wenn dieser leer
+  ist oder nicht passt, und ebenso, wenn der Feed-Schlüssel des Builds leer ist, obwohl der Build
+  einen Website-Feed hat (offiziell immer, im Fork nur mit `UPDATE_FEED_URL`). Ins Log kommen nur
+  öffentliche Schlüssel.
 - **Beta-Tag und manueller Lauf ohne das Secret:** Warnung; die Prüfsummen bleiben unsigniert,
   und das Release ist nicht automatisch ladbar.
 
@@ -184,7 +191,10 @@ zweiten. Deshalb gilt:
 
 1. Neues Paar erzeugen. Das Release **N**, das den neuen öffentlichen Schlüssel als
    `updateReleaseKey` trägt, wird noch mit dem **alten** privaten Schlüssel signiert, damit die
-   installierten Clients (alter Schlüssel) es laden können.
+   installierten Clients (alter Schlüssel) es laden können. Für genau diesen Lauf die
+   Repository-Variable `UPDATE_PREVIOUS_RELEASE_KEY` auf den **alten öffentlichen** Schlüssel
+   setzen; sonst bricht die Schlüsselprüfung im Job `build-values` ab, weil Secret und
+   `updateReleaseKey` nicht zusammenpassen. Nach Release N die Variable wieder löschen.
 2. Erst ab Release **N+1** im Secret `UPDATE_RELEASE_SIGNING_KEY` den neuen privaten Schlüssel
    verwenden. Clients, die noch auf einem Stand vor N stehen und N+1 erreichen wollen, müssen
    erst N installieren.
