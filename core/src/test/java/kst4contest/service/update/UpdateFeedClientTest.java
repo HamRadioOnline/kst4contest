@@ -374,6 +374,23 @@ class UpdateFeedClientTest {
     }
 
     @Test
+    void unsignedCacheOfAnOlderClientReadsAsNone() throws Exception {
+        // Clients before #61 wrote the feed to the same file without a signature.
+        Files.writeString(cache, feedXml("9.9.9"));
+        FeedFetchResult r = client().readCache();
+        assertEquals(ResultSource.NONE, r.source());
+        assertTrue(r.error().isEmpty());
+    }
+
+    @Test
+    void staleSignatureNextToAnOlderClientsFeedReadsAsNone() throws Exception {
+        // A downgrade overwrote the signed feed; the old .sig no longer matches.
+        seedCache("1.49.0");
+        Files.writeString(cache, feedXml("1.44.0"));
+        assertEquals(ResultSource.NONE, client().readCache().source());
+    }
+
+    @Test
     void missingCacheGivesNoneWithoutError() throws Exception {
         FeedFetchResult r = client().readCache();
         assertEquals(ResultSource.NONE, r.source());

@@ -1013,18 +1013,32 @@ public class ChatController implements ThreadStatusCallback {
 	 */
 	private static UpdateCheckService createUpdateCheckService() {
 		BuildInfo buildInfo = BuildInfo.current();
-		Path updateDirectory = Path.of(System.getProperty("user.home"), ".praktiKST", "updates");
+		Path userHome = Path.of(System.getProperty("user.home"));
 		HttpClient httpClient = HttpClient.newBuilder()
 				.followRedirects(HttpClient.Redirect.NEVER)
 				.connectTimeout(UpdateLimits.CONNECT_TIMEOUT)
 				.build();
 		UpdateHttp http = new UpdateHttp(httpClient,
 				UpdateDownloadPolicy.production(buildInfo.repository()), buildInfo.userAgent());
-		UpdateFeedClient feedClient = new UpdateFeedClient(http, buildInfo,
-				updateDirectory.resolve("kst4ContestVersionInfo.xml"));
+		UpdateFeedClient feedClient = new UpdateFeedClient(http, buildInfo, updateFeedCacheFile(userHome));
 		return new UpdateCheckService(feedClient, buildInfo, new RuntimePackageTypeResolver(), Clock.systemUTC(),
-				updateDirectory.resolve("last-check"), UpdateCheckService.newDaemonExecutor(),
+				updateLastCheckFile(userHome), UpdateCheckService.newDaemonExecutor(),
 				UpdateCheckService.systemOsArch(), UpdateCheckService.systemRosettaDetector());
+	}
+
+	/**
+	 * The verified feed cache, with its signature next to it as {@code .sig}. Name and place are
+	 * those of clients before the in-app update (spec, compatibility rule 3), so a downgrade still
+	 * finds its file; an unsigned file left by such a client simply reads as no cache. Outside
+	 * {@code updates/}, so the update folder clean-up never sees it.
+	 */
+	static Path updateFeedCacheFile(Path userHome) {
+		return userHome.resolve(".praktiKST").resolve("kst4ContestVersionInfo.xml");
+	}
+
+	/** The time of the last successful network check, inside the update folder. */
+	static Path updateLastCheckFile(Path userHome) {
+		return userHome.resolve(".praktiKST").resolve("updates").resolve("last-check");
 	}
 
 	private void cancelTimer(Timer timer) {
