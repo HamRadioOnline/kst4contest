@@ -124,8 +124,10 @@ public final class UpdateDownloadService {
                 }
             }, executor);
         } catch (RejectedExecutionException e) {
+            // Settled through the same step as every other run: a cancel that won is reported as such.
+            UpdateDownloadResult result = failed(run, UpdateError.IO);
             active.compareAndSet(run, null);
-            return CompletableFuture.completedFuture(UpdateDownloadResult.failure(UpdateError.IO));
+            return CompletableFuture.completedFuture(result);
         }
     }
 

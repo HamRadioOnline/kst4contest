@@ -477,6 +477,32 @@ class UpdateDownloadServiceTest {
     }
 
     @Test
+    void aRejectedRunSettlesLikeAnyOtherAndACancelThatWonIsReported() throws Exception {
+        serveGood();
+        java.util.concurrent.atomic.AtomicReference<UpdateDownloadService> service =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Boolean> cancelled = new java.util.concurrent.atomic.AtomicReference<>();
+        // The executor refuses the run; a cancel arrives in that very moment.
+        java.util.concurrent.ThreadPoolExecutor refusing = new java.util.concurrent.ThreadPoolExecutor(
+                1, 1, 0, TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
+                (task, pool) -> {
+                    cancelled.set(service.get().cancel());
+                    throw new java.util.concurrent.RejectedExecutionException("shut down");
+                });
+        refusing.shutdown();
+        UpdateDownloadPolicy policy = UpdateDownloadPolicy.forTestHost(REPO, "127.0.0.1", port);
+        service.set(new UpdateDownloadService(http(Duration.ofSeconds(5)), policy, TestSigning.releaseKey(),
+                (version, name) -> URI.create("http://127.0.0.1:" + port + "/" + REPO + "/releases/download/v"
+                        + version + "/" + name),
+                storage, refusing, Clock.systemUTC(), Duration.ofSeconds(5), Duration.ofMinutes(5)));
+
+        UpdateDownloadResult r = service.get().download(pkg(payload.length), VERSION).get(10, TimeUnit.SECONDS);
+        assertEquals(Boolean.TRUE, cancelled.get());
+        assertFailed(UpdateError.CANCELLED, r);
+        assertFalse(service.get().cancel(), "the rejected run is no longer active");
+    }
+
+    @Test
     void cancelWithoutDownloadDoesNothing() throws Exception {
         serveGood();
         UpdateDownloadService s = service();
