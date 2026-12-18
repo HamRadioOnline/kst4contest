@@ -1,8 +1,26 @@
 const fs = require("fs");
 const path = require("path");
 
-const REPO = "HamRadioOnline/kst4contest";
-const API = `https://api.github.com/repos/${REPO}`;
+const DEFAULT_REPOSITORY = "HamRadioOnline/kst4contest";
+const REPOSITORY_PATTERN = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+const FILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
+const MAX_PACKAGE_BYTES_EXCLUSIVE = 1024 * 1024 * 1024;
+
+// Read on every call so that the repository follows the environment
+// (a fork builds its own feed) and tests can change it.
+function repository() {
+    const value =
+        process.env.GITHUB_REPOSITORY || DEFAULT_REPOSITORY;
+
+    if (!REPOSITORY_PATTERN.test(value)) {
+        throw new Error(
+            `GITHUB_REPOSITORY is not a valid repository: ${value}`
+        );
+    }
+
+    return value;
+}
+
 const LABEL_MAP = { enhancement: "added", bug: "fixed" };
 
 const GITHUB_API_ATTEMPTS = 3;
@@ -23,6 +41,9 @@ async function githubGet(urlPath) {
             `Bearer ${process.env.GITHUB_TOKEN}`;
     }
 
+    const apiBase =
+        `https://api.github.com/repos/${repository()}`;
+
     let lastError = null;
 
     for (
@@ -32,7 +53,7 @@ async function githubGet(urlPath) {
     ) {
         try {
             const res = await fetch(
-                `${API}${urlPath}`,
+                `${apiBase}${urlPath}`,
                 {
                     headers,
                     signal: AbortSignal.timeout(15000)
@@ -181,10 +202,90 @@ function loadLegacySections() {
     return [roadmap ? roadmap[0] : null, bugsReported ? bugsReported[0] : null].filter(Boolean);
 }
 
+// Fixed asset name patterns of a release, see spec 1d. The first match
+// wins; everything else (manuals, .flatpakref, SHA256SUMS.txt, *.sig, the
+// feed itself) is not an update package.
+const ASSET_PATTERNS = [
+    [/^praktiKST-[A-Za-z0-9._-]+-windows-x64\.zip$/, "windows-zip", "x86_64"],
+    [/^KST4Contest-[A-Za-z0-9._-]+-windows-x64\.msi$/, "windows-msi", "x86_64"],
+    [/^KST4Contest-[A-Za-z0-9._-]+-linux-x86_64\.AppImage$/, "linux-appimage", "x86_64"],
+    [/^KST4Contest-[A-Za-z0-9._-]+-debian-amd64\.deb$/, "linux-deb", "x86_64"],
+    [/^KST4Contest-[A-Za-z0-9._-]+-fedora-x86_64\.rpm$/, "linux-rpm", "x86_64"],
+    [/^KST4Contest-[A-Za-z0-9._-]+-archlinux-x86_64\.pkg\.tar\.zst$/, "linux-arch", "x86_64"],
+    [/^KST4Contest-[A-Za-z0-9._-]+-archlinux-(?:aarch64|arm64)\.pkg\.tar\.zst$/, "linux-arch", "arm64"],
+    [/^KST4Contest-[A-Za-z0-9._-]+-macos-arm64\.dmg$/, "macos-dmg", "arm64"],
+    [/^KST4Contest-[A-Za-z0-9._-]+-macos-x86_64\.dmg$/, "macos-dmg", "x86_64"]
+];
+
+// Deterministic classifier: asset name -> {packageType, architecture},
+// or null for files that are not update packages.
+function classifyAsset(name) {
+    if (typeof name !== "string") return null;
+    for (const [pattern, packageType, architecture] of ASSET_PATTERNS) {
+        if (pattern.test(name)) return { packageType, architecture };
+    }
+    return null;
+}
+
+// Builds the <updatePackages> block (spec 1d) from the release assets:
+// only artefact data, never URLs, checksums or commands. Returns the XML
+// lines, or "" when the release has no usable package. Throws on a
+// malformed assets value; the caller decides to omit the block then.
+function buildUpdatePackages(release) {
+    const assets = release.assets;
+    if (assets === undefined || assets === null) return "";
+    if (!Array.isArray(assets)) {
+        throw new Error("release assets is not a list");
+    }
+
+    const seen = new Set();
+    const packages = [];
+
+    for (const asset of [...assets].sort(
+        (first, second) => String(first && first.name) < String(second && second.name) ? -1 : 1
+    )) {
+        const name = asset && asset.name;
+        const kind = classifyAsset(name);
+        if (!kind || !FILE_NAME_PATTERN.test(name)) continue;
+
+        const size = asset.size;
+        if (
+            !Number.isInteger(size)
+            || size <= 0
+            || size >= MAX_PACKAGE_BYTES_EXCLUSIVE
+        ) continue;
+
+        // The client discards the whole block on a duplicate key.
+        const key = `${kind.packageType}/${kind.architecture}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        packages.push({ ...kind, name, size });
+    }
+
+    if (packages.length === 0) return "";
+
+    const lines = [
+        `    <updatePackages formatVersion="1" semanticVersion="${escapeXml(toSemanticVersion(release.tagName))}">`
+    ];
+    for (const entry of packages) {
+        lines.push(
+            "        <updatePackage>",
+            `            <packageType>${escapeXml(entry.packageType)}</packageType>`,
+            `            <architecture>${escapeXml(entry.architecture)}</architecture>`,
+            `            <fileName>${escapeXml(entry.name)}</fileName>`,
+            `            <fileSizeBytes>${entry.size}</fileSizeBytes>`,
+            "        </updatePackage>"
+        );
+    }
+    lines.push("    </updatePackages>");
+    return lines.join("\n");
+}
+
 // Builds kst4ContestVersionInfo.xml (the update-checker feed read by
 // UpdateChecker.java) from GitHub releases + closed issues, falling back to
 // version-history.xml for releases that predate GitHub Releases.
-module.exports = async function () {
+async function generateVersionInfo() {
     try {
         const historyEntries = loadHistoryEntries();
 
@@ -206,7 +307,8 @@ module.exports = async function () {
                     || release.tag_name,
                 body: release.body || "",
                 isPrerelease: release.prerelease,
-                isDraft: release.draft
+                isDraft: release.draft,
+                assets: release.assets
             }))
             .sort(
                 (first, second) =>
@@ -276,10 +378,21 @@ module.exports = async function () {
             // The release page is deliberately platform-neutral. The application
             // cannot know whether the user needs Windows, Linux or macOS packages.
             parts.push(
-                `        <latestVersionPathOnWebserver>https://github.com/${REPO}/releases/tag/${latestTag}</latestVersionPathOnWebserver>`
+                `        <latestVersionPathOnWebserver>https://github.com/${repository()}/releases/tag/${latestTag}</latestVersionPathOnWebserver>`
             );
         }
         parts.push("    </latestVersion>");
+
+        // A failure here only drops the block; it must not abort the
+        // build like the rest of the feed does (spec 1d).
+        try {
+            const packagesBlock = buildUpdatePackages(stable);
+            if (packagesBlock) parts.push(packagesBlock);
+        } catch (err) {
+            console.warn(
+                "[versionInfo] updatePackages omitted: " + err.message
+            );
+        }
 
         // UpdateChecker.parseUpdateXMLFile() never actually reads this field
         // (setNeedUpdateResourcesSinceLastVersion is never called); the
@@ -329,4 +442,8 @@ module.exports = async function () {
             { cause: err }
         );
     }
-};
+}
+
+module.exports = generateVersionInfo;
+module.exports.classifyAsset = classifyAsset;
+module.exports.buildUpdatePackages = buildUpdatePackages;
