@@ -128,6 +128,44 @@ else
     fail "sign-ed25519.sh does not reproduce sample.txt.sig"
 fi
 
+# A deploy user signing in a tree someone else can write must not follow links (S1).
+mkdir -p "$WORK/links"
+printf 'protected\n' > "$WORK/links/protected.txt"
+cp "$KEYS/sample.txt" "$WORK/links/real.xml"
+ln -s "$WORK/links/real.xml" "$WORK/links/linked.xml"
+if bash "$SCRIPTS/sign-ed25519.sh" "$WORK/links/linked.xml" 2>/dev/null; then
+    fail "sign-ed25519.sh signed through a symbolic link"
+elif [[ -e "$WORK/links/linked.xml.sig" ]]; then
+    fail "sign-ed25519.sh wrote a signature next to a symbolic link"
+else
+    pass "a symbolic link as the file to sign is refused"
+fi
+cp "$KEYS/sample.txt" "$WORK/links/feed.xml"
+ln -s "$WORK/links/protected.txt" "$WORK/links/feed.xml.sig"
+if bash "$SCRIPTS/sign-ed25519.sh" "$WORK/links/feed.xml" 2>/dev/null; then
+    fail "sign-ed25519.sh signed although the .sig is a symbolic link"
+elif [[ "$(cat "$WORK/links/protected.txt")" != protected ]]; then
+    fail "sign-ed25519.sh wrote through a symbolic .sig into its target"
+else
+    pass "a symbolic link as the .sig is refused and its target stays untouched"
+fi
+mkdir -p "$WORK/links/dir.xml.sig"
+cp "$KEYS/sample.txt" "$WORK/links/dir.xml"
+if bash "$SCRIPTS/sign-ed25519.sh" "$WORK/links/dir.xml" 2>/dev/null; then
+    fail "sign-ed25519.sh signed although the .sig is a directory"
+else
+    pass "a .sig that is no regular file is refused"
+fi
+cp "$KEYS/sample.txt" "$WORK/links/again.txt"
+printf 'stale' > "$WORK/links/again.txt.sig"
+if bash "$SCRIPTS/sign-ed25519.sh" "$WORK/links/again.txt" >/dev/null \
+    && cmp -s "$WORK/links/again.txt.sig" "$KEYS/sample.txt.sig" \
+    && [[ -z "$(find "$WORK/links" -name 'again.txt.sig.*')" ]]; then
+    pass "an existing regular .sig is replaced, no temp file stays"
+else
+    fail "an existing regular .sig was not replaced cleanly"
+fi
+
 # --- gradle-build-values.sh ----------------------------------------------------
 
 values="$(APP_VERSION=1.50.0-rc03 UPDATE_REPOSITORY=HamRadioOnline/kst4contest \

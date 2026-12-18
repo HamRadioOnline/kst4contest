@@ -345,7 +345,9 @@ Webserver, außerhalb des Repositorys, lesbar nur für den Deploy-Benutzer; sign
 im Deploy-Skript (`/srv/scripts/deploy-kst4contest-website.sh`) nach dem Build, mit
 demselben Signierskript wie in 1c, aber aus einer vertrauenswürdigen Kopie außerhalb des
 Checkouts. `npm ci` und der Bau laufen als eigener unprivilegierter Benutzer ohne Zugriff auf
-den Schlüssel und ohne Schreibrecht auf `packaging/`. Fehlt der Schlüssel, wird keine `.sig` erzeugt und
+den Schlüssel und ohne Schreibrecht auf `packaging/`. Signiert wird nicht in der Bauausgabe,
+sondern in einer Kopie in einem Staging-Verzeichnis, das nur dem Deploy-Benutzer gehört; enthält
+die Kopie einen symbolischen Link, bricht das Deploy ab, und synchronisiert wird aus der Kopie. Fehlt der Schlüssel, wird keine `.sig` erzeugt und
 neue Clients fallen auf den Ausweich-Feed am Release. Alte Clients lesen die `.sig`
 nie. Die Einrichtung wird in `website/ops/` dokumentiert.
 

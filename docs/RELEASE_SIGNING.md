@@ -133,15 +133,34 @@ sudo install -m 0755 -o root -g root packaging/release/sign-ed25519.sh \
 ```
 
 Im Deploy-Skript `/srv/scripts/deploy-kst4contest-website.sh` läuft der Bau als `kst4c-build`;
-die Signierzeile folgt **nach dem Website-Bau** und **vor** der Synchronisation nach
-`/srv/www/kst4contest/current`, im Checkout-Wurzelverzeichnis `/srv/git/kst4contest`:
+die Signierzeilen folgen **nach dem Website-Bau** und **vor** der Synchronisation nach
+`/srv/www/kst4contest/current`, im Checkout-Wurzelverzeichnis `/srv/git/kst4contest`.
+Signiert wird nicht in `website/_site`, denn dort darf `kst4c-build` schreiben und könnte
+symbolische Links anlegen, über die der Deploy-Benutzer fremde Dateien überschriebe. Der
+Deploy-Benutzer kopiert die Ausgabe deshalb in ein Staging-Verzeichnis, das `mktemp -d` für ihn
+allein anlegt (Eigentümer Deploy-Benutzer, Modus 0700); daher hat er dort Schreibrecht und sonst
+niemand. Enthält die Kopie einen symbolischen Link, bricht das Deploy ab. Signiert wird in der
+Kopie, und synchronisiert wird aus `$STAGE/` statt aus `website/_site/`. Das Signierskript lehnt
+zusätzlich selbst eine Datei oder `.sig` ab, die ein symbolischer Link ist, und ersetzt die `.sig`
+per `mv`, statt durch sie hindurchzuschreiben:
 
 ```sh
 # Build without access to the key and without write access to packaging/.
 runuser -u kst4c-build -- sh -c 'cd website && npm ci && npm run build && npm run validate:version-info'
 
+# Never sign inside website/_site: kst4c-build can write there and could plant links.
+# Copy the output into a staging directory only the deploy user owns (mktemp -d: mode 0700),
+# refuse any symbolic link in the copy, sign there and synchronise from there.
+STAGE="$(mktemp -d /var/tmp/kst4c-site.XXXXXX)"
+trap 'rm -rf -- "$STAGE"' EXIT
+cp -R -P website/_site/. "$STAGE/"
+if [ -n "$(find "$STAGE" -type l -print -quit)" ]; then
+    echo "ERROR: the website output contains a symbolic link; deploy aborted" >&2
+    exit 1
+fi
+
 KEY=/etc/kst4contest-feed/feed-signing.pem
-FEED=website/_site/kst4ContestVersionInfo.xml
+FEED="$STAGE/kst4ContestVersionInfo.xml"
 SIGN=/usr/local/lib/kst4contest/sign-ed25519.sh   # trusted copy, never the checkout's
 if [ -r "$KEY" ]; then
     # A failing signing step aborts the deploy (set -e) before the synchronisation.
@@ -161,7 +180,7 @@ Die Regel ist genau diese:
   Neue Clients lehnen den unsignierten Website-Feed dann ab und lesen den Ausweich-Feed am
   GitHub-Release, den CI mit dem Release-Schlüssel signiert. Alte Clients lesen die `.sig` nie.
 
-Das Signierskript schreibt `website/_site/kst4ContestVersionInfo.xml.sig`. Danach darf nichts mehr
+Das Signierskript schreibt `$STAGE/kst4ContestVersionInfo.xml.sig`. Danach darf nichts mehr
 die XML-Datei verändern, denn die Signatur gilt für ihre genauen Bytes. Mehr dazu und eine Prüfung
 mit `curl` und `openssl` steht in `website/ops/analytics/README.md`, Abschnitt „Update feed
 signature“.

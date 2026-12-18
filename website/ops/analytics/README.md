@@ -937,16 +937,34 @@ sudo install -m 0755 -o root -g root packaging/release/sign-ed25519.sh \
     /usr/local/lib/kst4contest/sign-ed25519.sh
 ```
 
-Signing line. `/srv/scripts/deploy-kst4contest-website.sh` runs the build as `kst4c-build`; the
-signing line follows after the Eleventy build and before it synchronises `website/_site` to
-`/srv/www/kst4contest/current`, in the checkout root `/srv/git/kst4contest`:
+Signing lines. `/srv/scripts/deploy-kst4contest-website.sh` runs the build as `kst4c-build`; the
+signing lines follow after the Eleventy build and before the synchronisation to
+`/srv/www/kst4contest/current`, in the checkout root `/srv/git/kst4contest`. Signing never happens
+in `website/_site`: `kst4c-build` can write there and could plant symbolic links through which the
+deploy user would overwrite other files. The deploy user therefore copies the output into a
+staging directory that `mktemp -d` creates for it alone (owner deploy user, mode 0700), so it has
+write access there and nobody else has. If the copy contains a symbolic link, the deploy aborts.
+Signing happens in the copy, and the synchronisation reads `$STAGE/` instead of `website/_site/`.
+The signing script itself also refuses a file or `.sig` that is a symbolic link and replaces the
+`.sig` with `mv` instead of writing through it:
 
 ```sh
 # Build without access to the key and without write access to packaging/.
 runuser -u kst4c-build -- sh -c 'cd website && npm ci && npm run build && npm run validate:version-info'
 
+# Never sign inside website/_site: kst4c-build can write there and could plant links.
+# Copy the output into a staging directory only the deploy user owns (mktemp -d: mode 0700),
+# refuse any symbolic link in the copy, sign there and synchronise from there.
+STAGE="$(mktemp -d /var/tmp/kst4c-site.XXXXXX)"
+trap 'rm -rf -- "$STAGE"' EXIT
+cp -R -P website/_site/. "$STAGE/"
+if [ -n "$(find "$STAGE" -type l -print -quit)" ]; then
+    echo "ERROR: the website output contains a symbolic link; deploy aborted" >&2
+    exit 1
+fi
+
 KEY=/etc/kst4contest-feed/feed-signing.pem
-FEED=website/_site/kst4ContestVersionInfo.xml
+FEED="$STAGE/kst4ContestVersionInfo.xml"
 SIGN=/usr/local/lib/kst4contest/sign-ed25519.sh   # trusted copy, never the checkout's
 if [ -r "$KEY" ]; then
     # A failing signing step aborts the deploy (set -e) before the synchronisation.
@@ -967,7 +985,7 @@ The rule is exactly this:
   the release key. Old clients never read the `.sig`.
 
 The signing script reads the key only from the environment, verifies its own signature with the
-derived public key and writes `website/_site/kst4ContestVersionInfo.xml.sig` (one line of Base64,
+derived public key and writes `$STAGE/kst4ContestVersionInfo.xml.sig` (one line of Base64,
 no trailing newline). The signature covers the exact bytes of the feed, so nothing may rewrite the
 XML after this step.
 
@@ -991,7 +1009,8 @@ templates. The production checkout is `/srv/git/kst4contest`. A root cron job
 runs `/srv/scripts/deploy-kst4contest-website.sh` every five minutes. It fetches
 Git, resets the checkout to `origin/main`, runs `npm ci`, builds the Eleventy
 website and validates VersionInfo as the unprivileged build user (see "Update
-feed signature"), signs the feed as the deploy user, synchronises the result to
+feed signature"), copies the output into a staging directory owned by the deploy
+user, refuses symbolic links there, signs the feed in that copy, synchronises it to
 `/srv/www/kst4contest/current` and finally restores the ownership expected by
 Nginx.
 
