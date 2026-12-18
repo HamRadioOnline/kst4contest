@@ -139,12 +139,36 @@ public final class BuildInfo {
         return URI.create("https://github.com/" + repository + "/releases/latest/download/" + FEED_FILE);
     }
 
-    public URI releasePageUrl(String version) {
-        return URI.create("https://github.com/" + repository + "/releases/tag/v" + version);
+    /** The release list of the repository; needs no version, so nothing from a feed enters it. */
+    public URI releasesPageUrl() {
+        return URI.create("https://github.com/" + repository + "/releases");
     }
 
+    /**
+     * The page of one release.
+     *
+     * @throws IllegalArgumentException if {@code version} breaks {@link UpdateLimits#APP_VERSION}
+     */
+    public URI releasePageUrl(String version) {
+        return URI.create("https://github.com/" + repository + "/releases/tag/v" + checkedVersion(version));
+    }
+
+    /**
+     * The download address of one release asset.
+     *
+     * @throws IllegalArgumentException if {@code version} breaks {@link UpdateLimits#APP_VERSION}
+     */
     public URI downloadUrl(String version, String fileName) {
-        return URI.create("https://github.com/" + repository + "/releases/download/v" + version + "/" + fileName);
+        return URI.create("https://github.com/" + repository + "/releases/download/v" + checkedVersion(version)
+                + "/" + fileName);
+    }
+
+    /** A version from a feed is data: it reaches an address only when it is a plain version number. */
+    private static String checkedVersion(String version) {
+        if (version == null || !UpdateLimits.APP_VERSION.matcher(version).matches()) {
+            throw new IllegalArgumentException("Invalid release version");
+        }
+        return version;
     }
 
     public URI releaseAssetUrl(String version, String fileName) {

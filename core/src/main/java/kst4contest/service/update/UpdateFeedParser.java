@@ -33,7 +33,10 @@ public final class UpdateFeedParser {
     private UpdateFeedParser() {
     }
 
-    /** Parses the feed; never throws. Unreadable input gives {@link ParsedUpdateFeed#empty()}. */
+    /**
+     * Parses the feed; never throws. Unreadable input, a missing {@code <latestVersion>} and one without a valid
+     * semantic or a positive numeric version give {@link ParsedUpdateFeed#empty()}.
+     */
     public static ParsedUpdateFeed parse(byte[] xml) {
         if (xml == null || xml.length == 0 || xml.length > UpdateLimits.MAX_FEED_BYTES) {
             return ParsedUpdateFeed.empty();
@@ -46,6 +49,10 @@ public final class UpdateFeedParser {
             }
             UpdateInformation info = new UpdateInformation();
             readLatestVersion(info, (Element) latestNodes.item(0));
+            if (!info.hasSemanticVersion() && !isUsableNumber(info.getLatestVersionNumberOnServer())) {
+                // Signed but hollow: no version to compare, so this feed is no answer at all.
+                return ParsedUpdateFeed.empty();
+            }
             info.setChangeLog(readChangeLog(doc));
             info.setBugList(readBugs(doc));
             List<UpdatePackageInfo> packages =
@@ -92,10 +99,17 @@ public final class UpdateFeedParser {
         } catch (NumberFormatException e) {
             // keep the default 0.0; the semantic version may still be usable
         }
-        info.setLatestSemanticVersionOnServer(descendantText(latest, "semanticVersion"));
+        // A version outside the rule counts as absent: it would otherwise reach the release page and the
+        // download address, and only a plain version number may (spec 1d).
+        String semantic = descendantText(latest, "semanticVersion").trim();
+        info.setLatestSemanticVersionOnServer(UpdateLimits.APP_VERSION.matcher(semantic).matches() ? semantic : "");
         info.setAdminMessage(descendantText(latest, "adminMessage"));
         info.setMajorChanges(descendantText(latest, "majorChanges"));
         info.setLatestVersionPathOnWebserver(descendantText(latest, "latestVersionPathOnWebserver"));
+    }
+
+    private static boolean isUsableNumber(double versionNumber) {
+        return Double.isFinite(versionNumber) && versionNumber > 0;
     }
 
     private static ArrayList<String[]> readChangeLog(Document doc) {

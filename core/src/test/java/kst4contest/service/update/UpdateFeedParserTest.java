@@ -148,4 +148,52 @@ class UpdateFeedParserTest {
         UpdateInformation info = ParsedUpdateFeed.empty().information();
         assertEquals("", info.getLatestSemanticVersionOnServer());
     }
+    @Test
+    void semanticVersionOutsideTheVersionRuleIsAbsentAndDropsThePackages() {
+        // A feed must not smuggle a path into the release page or download address (spec 1d).
+        String evil = "9.9.9-../../../../attacker/evil";
+        ParsedUpdateFeed parsed = parseText(feed("formatVersion=\"1\" semanticVersion=\"" + evil + "\"", GOOD_MSI)
+                .replace("<semanticVersion>1.50.0</semanticVersion>", "<semanticVersion>" + evil + "</semanticVersion>"));
+        assertFalse(parsed.isEmpty(), "the numeric version still carries a hint");
+        assertEquals("", parsed.information().getLatestSemanticVersionOnServer());
+        assertFalse(parsed.information().hasSemanticVersion());
+        assertTrue(parsed.packages().isEmpty());
+    }
+
+    @Test
+    void semanticVersionWithSpacesOrSlashesIsAbsent() {
+        for (String bad : List.of("1.50", "1.50.0/x", "1.50.0 beta", "v1.50.0", "1.50.0-")) {
+            ParsedUpdateFeed parsed = parseText("<praktiKST><latestVersion><versionNumber>1.50</versionNumber>"
+                    + "<semanticVersion>" + bad + "</semanticVersion></latestVersion></praktiKST>");
+            assertFalse(parsed.information().hasSemanticVersion(), bad);
+        }
+    }
+
+    @Test
+    void latestVersionWithoutAnyUsableVersionIsEmpty() {
+        // A signed but hollow feed is no answer: the client keeps its cache and tries the fallback.
+        assertTrue(parseText("<praktiKST><latestVersion/></praktiKST>").isEmpty());
+        assertTrue(parseText("<praktiKST><latestVersion><versionNumber>x</versionNumber>"
+                + "<semanticVersion>../evil</semanticVersion></latestVersion></praktiKST>").isEmpty());
+        assertTrue(parseText("<praktiKST><latestVersion><versionNumber>0</versionNumber>"
+                + "</latestVersion></praktiKST>").isEmpty());
+        assertTrue(parseText("<praktiKST><latestVersion><versionNumber>NaN</versionNumber>"
+                + "</latestVersion></praktiKST>").isEmpty());
+    }
+
+    @Test
+    void numericVersionAloneStillParses() {
+        ParsedUpdateFeed parsed = parseText("<praktiKST><latestVersion><versionNumber>1.44</versionNumber>"
+                + "</latestVersion></praktiKST>");
+        assertFalse(parsed.isEmpty());
+        assertEquals(1.44, parsed.information().getLatestVersionNumberOnServer(), 1e-9);
+    }
+
+    @Test
+    void semanticVersionAloneStillParses() {
+        ParsedUpdateFeed parsed = parseText("<praktiKST><latestVersion><semanticVersion>1.50.1</semanticVersion>"
+                + "</latestVersion></praktiKST>");
+        assertFalse(parsed.isEmpty());
+        assertEquals("1.50.1", parsed.information().getLatestSemanticVersionOnServer());
+    }
 }

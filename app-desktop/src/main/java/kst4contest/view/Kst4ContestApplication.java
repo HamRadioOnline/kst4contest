@@ -2459,24 +2459,31 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 		}
 	}
 
-	/** The release page of the offered version, or the feed's own address without a semantic version. */
+	/** Opens the release page of the offered version in the browser. */
 	private void openUpdateReleasePage() {
 		kst4contest.service.update.model.UpdateCheckResult check = updateWindowState.getCheck();
 		if (check == null || check.information() == null) {
 			return;
 		}
-		kst4contest.model.UpdateInformation information = check.information();
-		String address;
-		try {
-			address = information.hasSemanticVersion()
-					? kst4contest.service.update.BuildInfo.current()
-							.releasePageUrl(information.getLatestSemanticVersionOnServer()).toString()
-					: information.getLatestVersionPathOnWebserver();
-		} catch (RuntimeException e) {
-			LOGGER.log(Level.WARNING, "Could not build the release page address", e);
-			return;
+		ExternalDocuments.open(updateReleasePageAddress(check.information(),
+				kst4contest.service.update.BuildInfo.current()));
+	}
+
+	/**
+	 * The release page of the offered version, or the repository's release list when the feed
+	 * names no valid semantic version. The address is always built from the repository of the
+	 * build; a feed-supplied address ({@code latestVersionPathOnWebserver}) is never opened.
+	 */
+	static String updateReleasePageAddress(kst4contest.model.UpdateInformation information,
+			kst4contest.service.update.BuildInfo build) {
+		if (information.hasSemanticVersion()) {
+			try {
+				return build.releasePageUrl(information.getLatestSemanticVersionOnServer()).toString();
+			} catch (IllegalArgumentException e) {
+				LOGGER.log(Level.WARNING, "The offered version is no valid release version", e);
+			}
 		}
-		ExternalDocuments.open(address);
+		return build.releasesPageUrl().toString();
 	}
 
 	/**

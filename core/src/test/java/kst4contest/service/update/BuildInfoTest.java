@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildInfoTest {
@@ -110,5 +111,21 @@ class BuildInfoTest {
         java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("Ed25519");
         String b64 = java.util.Base64.getEncoder().encodeToString(g.generateKeyPair().getPublic().getEncoded());
         assertTrue(BuildInfo.fromProperties(props("updateReleaseKey", b64)).releaseKey().isPresent());
+    }
+    @Test
+    void addressesRefuseAVersionOutsideTheVersionRule() {
+        BuildInfo info = BuildInfo.fromProperties(new Properties());
+        for (String bad : new String[] {"9.9.9-../../../../attacker/evil", "1.50", "1.50.0/x", "", "1.50.0?x"}) {
+            assertThrows(IllegalArgumentException.class, () -> info.releasePageUrl(bad), bad);
+            assertThrows(IllegalArgumentException.class, () -> info.downloadUrl(bad, "X.msi"), bad);
+            assertThrows(IllegalArgumentException.class, () -> info.releaseAssetUrl(bad, "X.msi"), bad);
+        }
+        assertThrows(IllegalArgumentException.class, () -> info.releasePageUrl(null));
+    }
+
+    @Test
+    void releasesPageNeedsNoVersion() {
+        assertEquals(URI.create("https://github.com/DL1ABC/kst4contest/releases"),
+                BuildInfo.fromProperties(props("updateRepository", "DL1ABC/kst4contest")).releasesPageUrl());
     }
 }

@@ -407,6 +407,14 @@ Verhalten:
   `formatVersion` unbekannt ist, sein `semanticVersion` von
   `<latestVersion>/<semanticVersion>` abweicht oder zu einer Installationsart mehr als
   ein Paket passt.
+- **Version im Feed.** Eine `<semanticVersion>`, die nicht der Versionsregel
+  `UpdateLimits.APP_VERSION` folgt (`major.minor.patch`, optional mit Suffix), gilt als
+  fehlend; damit gibt es auch keine Pakete. Ein signierter Feed ohne gültige semantische und
+  ohne positive numerische Version ist `FEED_INVALID`: Der Cache bleibt, der Ausweich-Feed
+  wird versucht. Release-Seite und Download-URL entstehen nur aus einer gültigen Version
+  (`BuildInfo` wirft sonst `IllegalArgumentException`); ohne sie öffnet „Release-Seite“
+  `https://github.com/<updateRepository>/releases`, nie eine Adresse aus dem Feed
+  (`latestVersionPathOnWebserver` bleibt nur für alte Clients).
 - **Changelog.** Namensbasiert (`readChildText(element, "date")` usw.), Ergebnis in der
   Reihenfolge, die das Fenster erwartet. Präfixe bleiben erhalten. Bei `<bug>` ist das
   dritte Feld explizit leer statt `null`.

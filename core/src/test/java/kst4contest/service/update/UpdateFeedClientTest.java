@@ -181,6 +181,25 @@ class UpdateFeedClientTest {
     }
 
     @Test
+    void signedHollowFeedTriesFallbackAndKeepsCache() throws Exception {
+        seedCache("1.49.0");
+        byte[] hollow = bytes("<praktiKST><latestVersion/></praktiKST>");
+        serveSigned(WEB, hollow, TestSigning.FEED_KEY);
+        serveSigned(FALLBACK, bytes(feedXml("1.51.0")), TestSigning.RELEASE_KEY);
+        FeedFetchResult r = client().fetch();
+        assertEquals(ResultSource.NETWORK, r.source());
+        assertEquals("1.51.0", version(r));
+
+        serveSigned(FALLBACK, hollow, TestSigning.RELEASE_KEY);
+        seedCache("1.49.0");
+        FeedFetchResult both = client().fetch();
+        assertEquals(ResultSource.CACHE, both.source());
+        assertEquals("1.49.0", version(both));
+        assertEquals(UpdateError.FEED_INVALID, both.error().orElseThrow());
+        assertTrue(Files.readString(cache).contains("1.49.0"));
+    }
+
+    @Test
     void truncatedXmlKeepsCache() throws Exception {
         seedCache("1.49.0");
         byte[] truncated = bytes(feedXml("1.50.0").substring(0, 80));

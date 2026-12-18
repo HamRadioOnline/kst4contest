@@ -35,7 +35,7 @@ public class ParsedUpdateFeed {
         return packages;
     }
 
-    /** {@code true} when the feed was unreadable or carried no {@code <latestVersion>}. */
+    /** {@code true} when the feed was unreadable or carried no {@code <latestVersion>} with a usable version. */
     public boolean isEmpty() {
         return empty;
     }
