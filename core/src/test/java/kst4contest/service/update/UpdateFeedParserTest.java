@@ -129,6 +129,13 @@ class UpdateFeedParserTest {
     }
 
     @Test
+    void whitespaceAroundLatestSemanticVersionKeepsBlock() {
+        ParsedUpdateFeed parsed = parseText(feed("formatVersion=\"1\" semanticVersion=\"1.44.0\"", GOOD_MSI)
+                .replace("<semanticVersion>1.50.0</semanticVersion>", "<semanticVersion> 1.44.0 </semanticVersion>"));
+        assertEquals(1, parsed.packages().size());
+    }
+
+    @Test
     void missingBlockGivesNoPackages() {
         ParsedUpdateFeed parsed = parseText("<praktiKST><latestVersion><versionNumber>1.5</versionNumber>"
                 + "<semanticVersion>1.5.0</semanticVersion></latestVersion></praktiKST>");

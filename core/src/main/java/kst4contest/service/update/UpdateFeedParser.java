@@ -8,6 +8,9 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
@@ -63,7 +66,23 @@ public final class UpdateFeedParser {
         dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
         dbf.setXIncludeAware(false);
         dbf.setExpandEntityReferences(false);
-        return dbf.newDocumentBuilder();
+        DocumentBuilder builder = dbf.newDocumentBuilder();
+        // Silent handler: the default one prints "[Fatal Error]" to stderr; parse() already reports failure.
+        builder.setErrorHandler(new ErrorHandler() {
+            @Override
+            public void warning(SAXParseException e) {
+            }
+
+            @Override
+            public void error(SAXParseException e) {
+            }
+
+            @Override
+            public void fatalError(SAXParseException e) throws SAXException {
+                throw e;
+            }
+        });
+        return builder;
     }
 
     private static void readLatestVersion(UpdateInformation info, Element latest) {
@@ -114,8 +133,8 @@ public final class UpdateFeedParser {
             return List.of();
         }
         if (!SUPPORTED_FORMAT_VERSION.equals(block.getAttribute("formatVersion"))
-                || latestSemanticVersion.isEmpty()
-                || !latestSemanticVersion.equals(block.getAttribute("semanticVersion").trim())) {
+                || latestSemanticVersion.trim().isEmpty()
+                || !latestSemanticVersion.trim().equals(block.getAttribute("semanticVersion").trim())) {
             return List.of();
         }
         List<UpdatePackageInfo> packages = new ArrayList<>();
