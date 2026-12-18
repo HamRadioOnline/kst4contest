@@ -326,6 +326,9 @@ public class ChatPreferences {
 
 	//Audio section
 	boolean notify_playSimpleSounds = true;
+
+	/** Whether the application looks for a newer release at startup (the manual check stays available). */
+	boolean notify_checkForUpdatesOnStart = true;
 	boolean notify_playCWCallsignsOnRxedPMs = true;
 	boolean notify_playVoiceCallsignsOnRxedPMs = true;
 
@@ -1438,6 +1441,14 @@ public class ChatPreferences {
 		this.notify_playSimpleSounds = notify_playSimpleSounds;
 	}
 
+	public boolean isNotify_checkForUpdatesOnStart() {
+		return notify_checkForUpdatesOnStart;
+	}
+
+	public void setNotify_checkForUpdatesOnStart(boolean notify_checkForUpdatesOnStart) {
+		this.notify_checkForUpdatesOnStart = notify_checkForUpdatesOnStart;
+	}
+
 	public void setNotify_playCWCallsignsOnRxedPMs(boolean notify_playCWCallsignsOnRxedPMs) {
 		this.notify_playCWCallsignsOnRxedPMs = notify_playCWCallsignsOnRxedPMs;
 	}
@@ -2078,6 +2089,10 @@ public class ChatPreferences {
 			Element notify_SimpleAudioNotificationsEnabled = doc.createElement("notify_SimpleAudioNotificationsEnabled");
 			notify_SimpleAudioNotificationsEnabled.setTextContent(this.isNotify_playSimpleSounds()+"");
 			notifications.appendChild(notify_SimpleAudioNotificationsEnabled);
+
+			Element notify_checkForUpdatesOnStart = doc.createElement("notify_checkForUpdatesOnStart");
+			notify_checkForUpdatesOnStart.setTextContent(this.isNotify_checkForUpdatesOnStart()+"");
+			notifications.appendChild(notify_checkForUpdatesOnStart);
 
 			Element notify_CWCallSignAudioNotificationsEnabled = doc.createElement("notify_CWCallsignAudioNotificationsEnabled");
 			notify_CWCallSignAudioNotificationsEnabled.setTextContent(this.isNotify_playCWCallsignsOnRxedPMs()+"");
@@ -2952,6 +2967,7 @@ public class ChatPreferences {
 			Element notificationsEl = getFirstElement(doc, "notifications");
 			if (notificationsEl != null) {
 				notify_playSimpleSounds = getBoolean(notificationsEl, notify_playSimpleSounds, "notify_SimpleAudioNotificationsEnabled");
+				notify_checkForUpdatesOnStart = getBoolean(notificationsEl, notify_checkForUpdatesOnStart, "notify_checkForUpdatesOnStart");
 				notify_playCWCallsignsOnRxedPMs = getBoolean(notificationsEl, notify_playCWCallsignsOnRxedPMs, "notify_CWCallsignAudioNotificationsEnabled");
 				notify_playVoiceCallsignsOnRxedPMs = getBoolean(notificationsEl, notify_playVoiceCallsignsOnRxedPMs, "notify_VoiceCallsignAudioNotificationsEnabled");
 

@@ -36,6 +36,17 @@ import kst4contest.logic.FrequencyTextParser;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import kst4contest.observe.SimpleValue;
+import kst4contest.observe.ObservableValue;
+import kst4contest.service.update.BuildInfo;
+import kst4contest.service.update.RuntimePackageTypeResolver;
+import kst4contest.service.update.UpdateCheckService;
+import kst4contest.service.update.UpdateDownloadPolicy;
+import kst4contest.service.update.UpdateFeedClient;
+import kst4contest.service.update.UpdateHttp;
+import kst4contest.service.update.UpdateLimits;
+import kst4contest.service.update.model.UpdateCheckResult;
+import java.net.http.HttpClient;
+import java.time.Clock;
 
 
 
@@ -93,7 +104,7 @@ public class ChatController implements ThreadStatusCallback {
     private StatusUpdateListener statusListener; //update info interface for the threads
 
 
-    private UpdateInformation updateInformation;
+    private final UpdateCheckService updateCheckService = createUpdateCheckService();
 	private ChatPreferences chatPreferences;
 
 	private ChatCategory chatCategoryMain;
@@ -126,12 +137,14 @@ public class ChatController implements ThreadStatusCallback {
 		this.chatCategorySecondChat = chatCategorySecondChat;
 	}
 
-	public UpdateInformation getUpdateInformation() {
-		return updateInformation;
+	/** The latest update check result; {@code null} until a check finished. Set on the {@code update-check} thread. */
+	public ObservableValue<UpdateCheckResult> updateCheckResult() {
+		return updateCheckService.result();
 	}
 
-	public void setUpdateInformation(UpdateInformation updateInformation) {
-		this.updateInformation = updateInformation;
+	/** The update check service; the UI starts checks, the controller only owns and closes it. */
+	public UpdateCheckService updateCheckService() {
+		return updateCheckService;
 	}
 
 	public String getChatState() {
@@ -985,12 +998,33 @@ public class ChatController implements ThreadStatusCallback {
 
 		on4KstConnectionManager.shutdown();
 		skedReminderService.shutdown();
+		updateCheckService.close();
 
 		if (reachabilityService != null) {
 			reachabilityService.shutdown();
 		}
 
 		rotatorCommandScheduler.shutdownNow();
+	}
+
+	/**
+	 * Builds the update check service without starting anything: checks begin only when the UI asks,
+	 * after the first window is shown.
+	 */
+	private static UpdateCheckService createUpdateCheckService() {
+		BuildInfo buildInfo = BuildInfo.current();
+		Path updateDirectory = Path.of(System.getProperty("user.home"), ".praktiKST", "updates");
+		HttpClient httpClient = HttpClient.newBuilder()
+				.followRedirects(HttpClient.Redirect.NEVER)
+				.connectTimeout(UpdateLimits.CONNECT_TIMEOUT)
+				.build();
+		UpdateHttp http = new UpdateHttp(httpClient,
+				UpdateDownloadPolicy.production(buildInfo.repository()), buildInfo.userAgent());
+		UpdateFeedClient feedClient = new UpdateFeedClient(http, buildInfo,
+				updateDirectory.resolve("kst4ContestVersionInfo.xml"));
+		return new UpdateCheckService(feedClient, buildInfo, new RuntimePackageTypeResolver(), Clock.systemUTC(),
+				updateDirectory.resolve("last-check"), UpdateCheckService.newDaemonExecutor(),
+				UpdateCheckService.systemOsArch(), UpdateCheckService.systemRosettaDetector());
 	}
 
 	private void cancelTimer(Timer timer) {
@@ -3059,12 +3093,6 @@ private SimpleRoster<String>
         } else {
             this.hostname = "109.90.0.130";
         }
-
-		UpdateChecker checkForUpdates = new UpdateChecker(this);
-
-		if (checkForUpdates.downloadLatestVersionInfoXML()) {
-			updateInformation = checkForUpdates.parseUpdateXMLFile();
-		};
 
         initLst_toMeMessageList();
 

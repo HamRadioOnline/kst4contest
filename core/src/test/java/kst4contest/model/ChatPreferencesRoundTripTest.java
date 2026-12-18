@@ -224,6 +224,39 @@ class ChatPreferencesRoundTripTest {
                 legacy.getStn_on4kstServersPort());
     }
 
+    @Test
+    void checkForUpdatesOnStartDefaultsToTrueAndSurvivesTheRoundTrip() throws IOException {
+        Path file = temporaryDirectory.resolve("updates.xml");
+        ChatPreferences prefs = new ChatPreferences(file);
+        assertTrue(prefs.isNotify_checkForUpdatesOnStart());
+
+        prefs.setNotify_checkForUpdatesOnStart(false);
+        assertTrue(prefs.writePreferencesToXmlFile());
+        String xml = Files.readString(file);
+        assertTrue(xml.contains("<notify_checkForUpdatesOnStart>false</notify_checkForUpdatesOnStart>"));
+
+        ChatPreferences restored = new ChatPreferences(file);
+        assertTrue(restored.readPreferencesFromXmlFile());
+        assertFalse(restored.isNotify_checkForUpdatesOnStart());
+    }
+
+    @Test
+    void oldPreferencesFileWithoutTheUpdateElementMeansTrue() throws IOException {
+        Path file = temporaryDirectory.resolve("old.xml");
+        Files.writeString(file, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <praktiKST>
+                    <notifications>
+                        <notify_SimpleAudioNotificationsEnabled>false</notify_SimpleAudioNotificationsEnabled>
+                    </notifications>
+                </praktiKST>
+                """);
+        ChatPreferences old = new ChatPreferences(file);
+        assertTrue(old.readPreferencesFromXmlFile());
+        assertFalse(old.isNotify_playSimpleSounds());
+        assertTrue(old.isNotify_checkForUpdatesOnStart());
+    }
+
     // ---------------------------------------------------------------------------------------
     // reflection helpers
     // ---------------------------------------------------------------------------------------

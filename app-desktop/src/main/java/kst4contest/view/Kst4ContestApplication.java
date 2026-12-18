@@ -3895,8 +3895,10 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 	private void openUpdateWindowIfAvailable() {
 
 		try {
+			kst4contest.service.update.model.UpdateCheckResult checkResult =
+					chatcontroller.updateCheckResult().get();
 			UpdateWindowState updateState = new UpdateWindowState(
-					chatcontroller.getUpdateInformation(),
+					checkResult == null ? null : checkResult.information(),
 					ApplicationConstants.APPLICATION_CURRENT_VERSION,
 					ApplicationConstants.APPLICATION_CURRENTVERSIONNUMBER);
 
