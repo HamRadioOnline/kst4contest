@@ -1108,7 +1108,8 @@ jobs:
           packaging/release/sign-ed25519.sh SHA256SUMS.txt
 
       - name: Create tagged release
-        uses: ncipollo/release-action@v1
+        # Pinned to a commit: this job holds the release signing key and a write token.
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0 (v1 on 2026-12-18)
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag: ${{ github.ref_name }}
@@ -1149,8 +1150,14 @@ jobs:
     name: Build and validate the update feed
     runs-on: ubuntu-latest
     needs: release-tag
+    # Job permissions replace the workflow's, so every read scope the website data
+    # needs is listed: releases (contents), the issues API of versionInfo.js and
+    # roadmap.js (issues), the workflow runs and artifacts of nightly.js (actions).
+    # No write scope.
     permissions:
+      actions: read
       contents: read
+      issues: read
 
     steps:
       - name: Checkout release source
