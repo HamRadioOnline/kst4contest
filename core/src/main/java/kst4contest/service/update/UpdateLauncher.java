@@ -87,7 +87,9 @@ public final class UpdateLauncher {
      * Re-checks the file and does everything that must happen before shutdown.
      *
      * @param type           the installed package type
-     * @param file           the downloaded file; ignored for types that only show a hint
+     * @param file           the downloaded file; ignored for types that only show a hint. It must sit directly in
+     *                       the updates folder and carry a valid name for the type's package, else the plan
+     *                       fails with {@link UpdateError#POLICY}
      * @param expectedSha256 hash the file must still have
      */
     public UpdateLaunchPlan prepare(PackageType type, Path file, String expectedSha256) {
@@ -95,6 +97,11 @@ public final class UpdateLauncher {
             return UpdateLaunchPlan.hintOnly();
         }
         Path abs = file.toAbsolutePath().normalize();
+        if (!insideUpdatesDir(abs) || abs.getFileName() == null
+                || !UpdateDownloadPolicy.isValidFileName(abs.getFileName().toString(), type.feedPackage())) {
+            // Defence in depth: only a package the download service wrote can be launched.
+            return UpdateLaunchPlan.failed(UpdateError.POLICY, null);
+        }
         UpdateError recheck = recheck(abs, expectedSha256);
         if (recheck != null) {
             return UpdateLaunchPlan.failed(recheck, null);
@@ -114,6 +121,26 @@ public final class UpdateLauncher {
                 return prepareAppImage(abs, sha);
             default:
                 return UpdateLaunchPlan.hintOnly();
+        }
+    }
+
+    /**
+     * Whether {@code file} sits directly in the updates folder. The folder is compared by its real path, so an
+     * alias of the same folder (for example {@code /var} and {@code /private/var} on macOS) counts; the file
+     * itself is not resolved, because a link there is refused by the recheck.
+     */
+    private boolean insideUpdatesDir(Path file) {
+        Path parent = file.getParent();
+        if (parent == null) {
+            return false;
+        }
+        if (parent.equals(updatesDir)) {
+            return true;
+        }
+        try {
+            return parent.toRealPath().equals(updatesDir.toRealPath());
+        } catch (IOException | RuntimeException e) {
+            return false;
         }
     }
 

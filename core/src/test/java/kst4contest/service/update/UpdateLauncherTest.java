@@ -231,7 +231,7 @@ class UpdateLauncherTest {
     void swappedFileIsNotLaunched() throws Exception {
         for (PackageType type : List.of(PackageType.WINDOWS_MSI, PackageType.WINDOWS_ZIP, PackageType.MACOS_DMG,
                 PackageType.LINUX_APPIMAGE)) {
-            Path file = download("a.pkg", "original");
+            Path file = download("a" + type.feedPackage().fileExtension(), "original");
             String expected = sha(file);
             Files.writeString(file, "swapped");
             UpdateLaunchPlan plan = launcher(PUBLISHER).prepare(type, file, expected);
@@ -239,6 +239,43 @@ class UpdateLauncherTest {
             assertEquals(UpdateError.CHECKSUM_MISMATCH, plan.error().orElseThrow());
             plan.launchAfterShutdown();
         }
+        assertTrue(starter.calls.isEmpty());
+    }
+
+    @Test
+    void fileOutsideTheUpdatesFolderIsRefusedBeforeAnything() throws Exception {
+        Path elsewhere = Files.createDirectory(tmp.resolve("elsewhere"));
+        for (PackageType type : List.of(PackageType.WINDOWS_MSI, PackageType.WINDOWS_ZIP, PackageType.MACOS_DMG,
+                PackageType.LINUX_APPIMAGE)) {
+            Path file = elsewhere.resolve("a" + type.feedPackage().fileExtension());
+            Files.writeString(file, "x");
+            UpdateLaunchPlan plan = launcher(PUBLISHER).prepare(type, file, sha(file));
+            assertFalse(plan.ok(), type.name());
+            assertEquals(UpdateError.POLICY, plan.error().orElseThrow(), type.name());
+            plan.launchAfterShutdown();
+        }
+        Path nested = Files.createDirectory(updates.resolve("sub")).resolve("a.dmg");
+        Files.writeString(nested, "x");
+        assertEquals(UpdateError.POLICY,
+                launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, nested, sha(nested)).error().orElseThrow());
+        Path traversal = updates.resolve("sub").resolve("..").resolve("..").resolve("elsewhere").resolve("a.dmg");
+        assertEquals(UpdateError.POLICY,
+                launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, traversal, sha(traversal)).error().orElseThrow());
+        assertTrue(starter.calls.isEmpty());
+    }
+
+    @Test
+    void fileNameMustFitTheInstalledType() throws Exception {
+        for (String name : List.of("a.exe", "a.dmg", ".hidden.msi", "CON.msi")) {
+            Path file = download(name, "x");
+            UpdateLaunchPlan plan = launcher(PUBLISHER).prepare(PackageType.WINDOWS_MSI, file, sha(file));
+            assertEquals(UpdateError.POLICY, plan.error().orElseThrow(), name);
+        }
+        Path msi = download("b.msi", "x");
+        assertEquals(UpdateError.POLICY,
+                launcher(PUBLISHER).prepare(PackageType.MACOS_DMG, msi, sha(msi)).error().orElseThrow());
+        assertEquals(UpdateError.POLICY,
+                launcher(PUBLISHER).prepare(PackageType.LINUX_APPIMAGE, msi, sha(msi)).error().orElseThrow());
         assertTrue(starter.calls.isEmpty());
     }
 

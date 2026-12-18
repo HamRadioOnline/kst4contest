@@ -535,7 +535,9 @@ Ablauf von „Jetzt beenden und aktualisieren“, neue Methode
 2. Rückfrage bei bestehender Verbindung.
 3. Auf dem Executor, solange die Oberfläche Fehler noch zeigen kann: Prüfsumme der
    Datei erneut prüfen (reguläre Datei, kein Link) und die plattformspezifische
-   Vorbereitung ausführen (Tabelle). Jeder Fehler bricht hier ab, KST4Contest läuft
+   Vorbereitung ausführen (Tabelle). Davor verlangt `UpdateLauncher.prepare`, dass die
+   Datei direkt im Update-Ordner liegt und ihr Name der Dateinamensregel und der Endung
+   der Installationsart genügt; sonst `POLICY`. Jeder Fehler bricht hier ab, KST4Contest läuft
    weiter und zeigt die Meldung.
 4. `shutdownRuntime()`: ON4KST trennen, Layout und Preferences schreiben, Update-Dienst
    und Downloads abbrechen, Datenbank schließen.
