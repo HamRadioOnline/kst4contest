@@ -282,10 +282,11 @@ Altclients nicht vertrauenswürdig.
 ## 7. `EXPECTED_WINDOWS_PUBLISHER` nach dem ersten signierten Release füllen
 
 Die Konstante `UpdateLauncher.EXPECTED_WINDOWS_PUBLISHER`
-(`core/src/main/java/kst4contest/service/update/UpdateLauncher.java`) ist leer. Solange sie
-leer ist, besteht keine Authenticode-Prüfung, und Windows-Nutzer bekommen nur den manuellen Weg
-(Ordner öffnen, Installer selbst starten). Nach dem ersten Release, das `windows-package.yml` mit
-dem Certum-Zertifikat signiert hat:
+(`core/src/main/java/kst4contest/service/update/UpdateLauncher.java`) ist seit Dezember 2026
+gefüllt, mit dem Subject aus dem signierten `windows-package.yml`-Lauf auf `main`
+(`S=Th\u00fcringen` im Quelltext, damit die Datei ASCII bleibt). Ist sie leer, besteht keine
+Authenticode-Prüfung, und Windows-Nutzer bekommen nur den manuellen Weg (Ordner öffnen, Installer
+selbst starten). Bei einem neuen Zertifikat oder zum Nachprüfen:
 
 1. Im Lauf von `windows-package.yml` (oder des Release-Laufs, der sie aufruft) im Verify-Schritt
    die Zeile `…: signed by <Subject>` für das MSI suchen. `<Subject>` ist der gesuchte Text,

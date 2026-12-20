@@ -150,8 +150,13 @@ class UpdateLauncherTest {
     }
 
     @Test
+    void officialPublisherIsTheCertumSubject() {
+        assertEquals("CN=Open Source Developer Philipp Wagner, O=Open Source Developer, L=Schmalkalden, "
+                + "S=Th\u00fcringen, C=DE", UpdateLauncher.EXPECTED_WINDOWS_PUBLISHER);
+    }
+
+    @Test
     void emptyPublisherFailsWithoutStartingPowerShell() throws Exception {
-        assertEquals("", UpdateLauncher.EXPECTED_WINDOWS_PUBLISHER);
         Path msi = download("a.msi", "x");
         UpdateLaunchPlan plan = launcher("").prepare(PackageType.WINDOWS_MSI, msi, sha(msi));
         assertFalse(plan.ok());

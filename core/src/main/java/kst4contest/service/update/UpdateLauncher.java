@@ -32,10 +32,13 @@ public final class UpdateLauncher {
     private static final Logger LOG = Logger.getLogger(UpdateLauncher.class.getName());
 
     /**
-     * Certificate subject the Windows package must be signed with. Empty until the first signed release; while
-     * empty the Authenticode check always fails and Windows updates take the manual path.
+     * Certificate subject the Windows package must be signed with, exactly as {@code Get-AuthenticodeSignature}
+     * reports it (taken from the signed windows-package run on main). The umlaut is escaped so the source stays
+     * ASCII; PowerShell receives the value through the UTF-16 environment block. An empty value makes the
+     * Authenticode check fail, so Windows updates take the manual path.
      */
-    public static final String EXPECTED_WINDOWS_PUBLISHER = "";
+    public static final String EXPECTED_WINDOWS_PUBLISHER =
+            "CN=Open Source Developer Philipp Wagner, O=Open Source Developer, L=Schmalkalden, S=Th\u00fcringen, C=DE";
 
     static final String OPEN_COMMAND = "/usr/bin/open";
     static final String ENV_FILE = "KST4C_UPDATE_FILE";
