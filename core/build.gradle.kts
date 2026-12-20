@@ -38,9 +38,10 @@ val generateBuildInfo by tasks.registering(WriteProperties::class) {
     property("updateRepository", value("updateRepository", provider { "HamRadioOnline/kst4contest" }))
     property("updateFeedUrl", value("updateFeedUrl",
         provider { "https://kst4contest.hamradioonline.de/kst4ContestVersionInfo.xml" }))
-    // The official keys do not exist yet; an empty key disables the matching check.
-    property("updateReleaseKey", value("updateReleaseKey", provider { "" }))
-    property("updateFeedKey", value("updateFeedKey", provider { "" }))
+    property("updateReleaseKey", value("updateReleaseKey",
+        provider { "MCowBQYDK2VwAyEAD15MjjKlDa/fxmL7iFfjEbJ2L4EkUMXkxg77TRDC7CI=" }))
+    property("updateFeedKey", value("updateFeedKey",
+        provider { "MCowBQYDK2VwAyEAGISnAJ7Zovz92Sn6kn9MsVq8zmwrRBtqd5FTXWOBeBo=" }))
 }
 
 sourceSets["main"].resources.srcDir(generatedBuildInfoDirectory)

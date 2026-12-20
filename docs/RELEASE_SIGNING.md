@@ -10,9 +10,10 @@ unten (`<…>`) sind keine echten Werte.
 
 ## Zustand nach dem Zweig
 
-Die öffentlichen Schlüssel sind in `core/build.gradle.kts` bewusst **leer**
-(`updateReleaseKey`, `updateFeedKey`). Ein leerer Schlüssel schaltet die zugehörige Quelle ab,
-und die Quelle wird dann nicht einmal abgefragt:
+Die offiziellen öffentlichen Schlüssel sind seit Dezember 2026 in `core/build.gradle.kts`
+eingetragen (`updateReleaseKey`, `updateFeedKey`, Schritt 4). Ein Build, der sie mit einem
+leeren Wert überschreibt (`-PupdateReleaseKey=` usw.), schaltet die zugehörige Quelle ab, und die
+Quelle wird dann nicht einmal abgefragt:
 
 | Release-Schlüssel | Feed-Schlüssel | Verhalten des Clients |
 |---|---|---|
@@ -21,7 +22,8 @@ und die Quelle wird dann nicht einmal abgefragt:
 | gesetzt | leer | Nur der Ausweich-Feed am GitHub-Release; Hinweis und Download. |
 | gesetzt | gesetzt | Normalbetrieb. |
 
-Offizielle Builds finden deshalb **keine Updates**, bis die Schritte 1 bis 4 erledigt sind.
+Offizielle Builds finden erst dann Updates, wenn auch die Schritte 2 und 3 erledigt sind
+(Secret im Repository, signierter Feed auf dem Webserver).
 Sie müssen vor dem ersten Stable-Tag mit dieser Funktion erledigt sein; ein Stable-Tag ohne das
 Secret aus Schritt 2 bricht den Release-Lauf bewusst ab.
 
