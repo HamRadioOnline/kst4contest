@@ -185,6 +185,7 @@ class ChatPreferencesRoundTripTest {
         assertTrue(fromTemplate.getLst_txtShortCutBtnList().snapshot().contains("sked"));
         assertTrue(fromTemplate.isStn_bandActive144());
         assertFalse(fromTemplate.isStn_bandActive10G());
+        assertFalse(fromTemplate.isStn_bandActive24G());
         assertTrue(fromTemplate.isStn_useQtfFilterDirectionAsAntennaHeading());
         assertTrue(fromTemplate.isQtfFilterDirectionAsAntennaHeadingEnabled());
     }

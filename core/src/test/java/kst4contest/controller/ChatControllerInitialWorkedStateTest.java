@@ -25,6 +25,8 @@ class ChatControllerInitialWorkedStateTest {
         stored.setWorked(true);
         stored.setWorked144(true);
         stored.setWorked10G(true);
+        stored.setWorked24G(true);
+        stored.setQrv24G(false);
         stored.setQrv432(false);
 
         HashMap<String, ChatMember> databaseSnapshot = new HashMap<>();
@@ -57,6 +59,8 @@ class ChatControllerInitialWorkedStateTest {
             assertTrue(variant.isWorked());
             assertTrue(variant.isWorked144());
             assertTrue(variant.isWorked10G());
+            assertTrue(variant.isWorked24G());
+            assertFalse(variant.isQrv24G());
             assertFalse(variant.isQrv432());
         }
     }

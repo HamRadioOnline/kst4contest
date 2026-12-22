@@ -66,6 +66,7 @@ class StationTabState(
     ) { prefs.setStn_antennaBeamWidthDeg(it) }
 
     var stn_bandActive10G: Boolean by draft.setting({ prefs.isStn_bandActive10G() }) { prefs.setStn_bandActive10G(it) }
+    var stn_bandActive24G: Boolean by draft.setting({ prefs.isStn_bandActive24G() }) { prefs.setStn_bandActive24G(it) }
 
     var stn_bandActive1240: Boolean by draft.setting({ prefs.isStn_bandActive1240() }) { prefs.setStn_bandActive1240(it) }
 

@@ -31,6 +31,7 @@ setStn_bandActive10G
 setStn_bandActive1240
 setStn_bandActive144
 setStn_bandActive2300
+setStn_bandActive24G
 setStn_bandActive3400
 setStn_bandActive432
 setStn_bandActive50

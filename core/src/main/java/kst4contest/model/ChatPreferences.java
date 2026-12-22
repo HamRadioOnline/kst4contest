@@ -273,6 +273,7 @@ public class ChatPreferences {
 	boolean stn_bandActive3400;
 	boolean stn_bandActive5600;
 	boolean stn_bandActive10G;
+	boolean stn_bandActive24G;
 
 	/**
 	 * Log Synch preferences
@@ -1923,6 +1924,10 @@ public class ChatPreferences {
 			stn_bandActive10G.setTextContent(this.stn_bandActive10G+"");
 			station.appendChild(stn_bandActive10G);
 
+			Element stn_bandActive24G = doc.createElement("stn_bandActive24G");
+			stn_bandActive24G.setTextContent(this.stn_bandActive24G+"");
+			station.appendChild(stn_bandActive24G);
+
 			Element stn_on4kstServersDns = doc.createElement("stn_on4kstServersDns");
 			stn_on4kstServersDns.setTextContent(this.stn_on4kstServersDns);
 			station.appendChild(stn_on4kstServersDns);
@@ -2839,6 +2844,7 @@ public class ChatPreferences {
 				stn_bandActive3400 = getBoolean(stationEl, stn_bandActive3400, "stn_bandActive3400");
 				stn_bandActive5600 = getBoolean(stationEl, stn_bandActive5600, "stn_bandActive5600");
 				stn_bandActive10G = getBoolean(stationEl, stn_bandActive10G, "stn_bandActive10G");
+				stn_bandActive24G = getBoolean(stationEl, stn_bandActive24G, "stn_bandActive24G");
 
 				stn_pstRotatorEnabled = getBoolean(stationEl, stn_pstRotatorEnabled, "stn_pstRotatorEnabled");
 				/*
@@ -3664,6 +3670,14 @@ public class ChatPreferences {
 
 	public void setStn_bandActive10G(boolean stn_bandActive10G) {
 		this.stn_bandActive10G = stn_bandActive10G;
+	}
+
+	public boolean isStn_bandActive24G() {
+		return stn_bandActive24G;
+	}
+
+	public void setStn_bandActive24G(boolean stn_bandActive24G) {
+		this.stn_bandActive24G = stn_bandActive24G;
 	}
 
 	public boolean isGUI_darkModeActive() {

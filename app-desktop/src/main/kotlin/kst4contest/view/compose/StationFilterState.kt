@@ -32,6 +32,7 @@ enum class StationFilter {
     HIDE_WORKED_9,
     HIDE_WORKED_6,
     HIDE_WORKED_3,
+    HIDE_WORKED_1_2,
 }
 
 /**
@@ -60,6 +61,7 @@ enum class WorkedBandFilter(val label: String, val filter: StationFilter, val mo
     B_9("9", StationFilter.HIDE_WORKED_9, kst4contest.model.Band.B_3400),
     B_6("6", StationFilter.HIDE_WORKED_6, kst4contest.model.Band.B_5760),
     B_3("3", StationFilter.HIDE_WORKED_3, kst4contest.model.Band.B_10G),
+    B_1_2("1.2", StationFilter.HIDE_WORKED_1_2, kst4contest.model.Band.B_24G),
 }
 
 /**

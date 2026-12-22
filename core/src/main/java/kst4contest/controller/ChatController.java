@@ -2298,6 +2298,7 @@ private SimpleRoster<String>
 			target.setQrv3400(sourceMember.isQrv3400());
 			target.setQrv5600(sourceMember.isQrv5600());
 			target.setQrv10G(sourceMember.isQrv10G());
+			target.setQrv24G(sourceMember.isQrv24G());
 		}
 
 		if (dbHandler != null) {
@@ -4502,6 +4503,7 @@ private SimpleRoster<String>
 			activeChatMember.setWorked3400(storedChatMemberState.isWorked3400());
 			activeChatMember.setWorked5600(storedChatMemberState.isWorked5600());
 			activeChatMember.setWorked10G(storedChatMemberState.isWorked10G());
+			activeChatMember.setWorked24G(storedChatMemberState.isWorked24G());
 			activeChatMember.setWorked50(storedChatMemberState.isWorked50());
 			activeChatMember.setWorked70(storedChatMemberState.isWorked70());
 			activeChatMember.setQrv144(storedChatMemberState.isQrv144());
@@ -4511,6 +4513,7 @@ private SimpleRoster<String>
 			activeChatMember.setQrv3400(storedChatMemberState.isQrv3400());
 			activeChatMember.setQrv5600(storedChatMemberState.isQrv5600());
 			activeChatMember.setQrv10G(storedChatMemberState.isQrv10G());
+			activeChatMember.setQrv24G(storedChatMemberState.isQrv24G());
 			activeChatMember.setQrv50(storedChatMemberState.isQrv50());
 			activeChatMember.setQrv70(storedChatMemberState.isQrv70());
 		}

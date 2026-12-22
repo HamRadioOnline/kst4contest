@@ -42,9 +42,9 @@ class DBControllerSchemaMigrationTest {
     private static final List<String> CHAT_MEMBER_COLUMNS = List.of(
             "callsign", "qra", "name", "lastActivityDateTime",
             "worked", "worked144", "worked432", "worked1240", "worked2300", "worked3400",
-            "worked5600", "worked10G", "worked50", "worked70",
+            "worked5600", "worked10G", "worked50", "worked70", "worked24G",
             "notQRV144", "notQRV432", "notQRV1240", "notQRV2300", "notQRV3400", "notQRV5600",
-            "notQRV10G", "notQRV50", "notQRV70",
+            "notQRV10G", "notQRV50", "notQRV70", "notQRV24G",
             "lastFlagsChangeEpochMs");
 
     /** Columns the current WorkedGrossField CREATE TABLE statement in DBController declares. */
@@ -217,6 +217,95 @@ class DBControllerSchemaMigrationTest {
         // reads back stays as it was.
         assertEquals("Sun Aug 06 10:21:23 CEST 2023",
                 scalar(databasePath, "SELECT lastActivityDateTime FROM ChatMember WHERE callsign = 'DL2ABC';"));
+    }
+
+    @Test
+    void schema14GainsThe24GhzColumnsAndKeepsItsRows() throws Exception {
+        String relativeName = "profiles/legacy14/praktiKST.db";
+        String databasePath = fixturePath(relativeName);
+        long recentFlagsChange = System.currentTimeMillis() - 60_000L;
+        try (Connection raw = openRaw(databasePath); Statement statement = raw.createStatement()) {
+            statement.executeUpdate(CREATE_CHAT_MEMBER_V13);
+            for (String column : List.of("worked50", "worked70", "notQRV50", "notQRV70")) {
+                statement.executeUpdate("ALTER TABLE ChatMember ADD " + column + " BOOLEAN DEFAULT 0;");
+            }
+            statement.executeUpdate("INSERT INTO ChatMember (callsign, worked, worked10G, notQRV70, "
+                    + "lastFlagsChangeEpochMs) VALUES ('DL2ABC', 1, 1, 1, " + recentFlagsChange + ");");
+            statement.execute("PRAGMA user_version = 14;");
+        }
+
+        controller = new DBController(relativeName, false);
+
+        assertEquals(15, userVersion(databasePath));
+        assertColumns(databasePath, "ChatMember", CHAT_MEMBER_COLUMNS);
+        ChatMember station = controller.fetchChatMemberWkdDataFromDB().get("DL2ABC");
+        assertTrue(station.isWorked());
+        assertTrue(station.isWorked10G());
+        assertFalse(station.isQrv70());
+        assertFalse(station.isWorked24G());
+        assertTrue(station.isQrv24G());
+        assertEquals(recentFlagsChange, station.getLastFlagsChangeEpochMs());
+    }
+
+    @Test
+    void the24GhzFlagsSurviveReopeningAndAreClearedByTheReset() throws Exception {
+        String relativeName = "profiles/band24/praktiKST.db";
+        controller = new DBController(relativeName, false);
+        ChatMember station = new ChatMember();
+        station.setCallSign("DL0XYZ");
+        controller.storeChatMember(station);
+
+        ChatMember logged = new ChatMember();
+        logged.setCallSign("DL0XYZ");
+        logged.setWorked(true);
+        logged.setWorked24G(true);
+        assertTrue(controller.updateWkdInfoOnChatMember(logged));
+        logged.setQrv24G(false);
+        assertTrue(controller.updateNotQRVInfoOnChatMember(logged));
+        controller.closeDBConnection();
+
+        controller = new DBController(relativeName, false);
+        ChatMember reloaded = controller.fetchChatMemberWkdDataFromDB().get("DL0XYZ");
+        assertTrue(reloaded.isWorked24G());
+        assertFalse(reloaded.isQrv24G());
+        assertFalse(reloaded.isWorked10G());
+        assertTrue(reloaded.isQrv10G() && reloaded.isQrv70());
+
+        ChatMember single = new ChatMember();
+        single.setCallSign("DL0XYZ-2");
+        controller.fetchChatMemberWkdDataForOnlyOneCallsignFromDB(single);
+        assertTrue(single.isWorked24G());
+        assertFalse(single.isQrv24G());
+
+        controller.resetWorkedDataInDB();
+        ChatMember reset = controller.fetchChatMemberWkdDataFromDB().get("DL0XYZ");
+        assertFalse(reset.isWorked24G());
+        assertTrue(reset.isQrv24G());
+    }
+
+    @Test
+    void the24GhzFlagsExpireAndLeftoversOfAnOlderVersionAreCleared() throws Exception {
+        String relativeName = "profiles/expiry24/praktiKST.db";
+        controller = new DBController(relativeName, false);
+        String databasePath = controller.getDatabaseFilePath();
+        controller.closeDBConnection();
+        controller = null;
+
+        long fourDaysAgo = System.currentTimeMillis() - 4L * 24L * 60L * 60L * 1000L;
+        try (Connection raw = openRaw(databasePath); Statement statement = raw.createStatement()) {
+            statement.executeUpdate("INSERT INTO ChatMember (callsign, worked, worked24G, notQRV24G, "
+                    + "lastFlagsChangeEpochMs) VALUES ('DL1OLD', 1, 1, 1, " + fourDaysAgo + ");");
+            // What the expiry of a version without the 24 GHz columns leaves behind.
+            statement.executeUpdate("INSERT INTO ChatMember (callsign, worked, worked24G, notQRV24G, "
+                    + "lastFlagsChangeEpochMs) VALUES ('DL2OLD', 0, 1, 1, 0);");
+        }
+
+        controller = new DBController(relativeName, false);
+        Map<String, ChatMember> stations = controller.fetchChatMemberWkdDataFromDB();
+        for (String callsign : List.of("DL1OLD", "DL2OLD")) {
+            assertFalse(stations.get(callsign).isWorked24G(), callsign);
+            assertTrue(stations.get(callsign).isQrv24G(), callsign);
+        }
     }
 
     @Test

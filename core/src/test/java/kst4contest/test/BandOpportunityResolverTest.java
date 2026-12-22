@@ -2,9 +2,12 @@ package kst4contest.test;
 
 import kst4contest.logic.BandOpportunityResolver;
 import kst4contest.model.Band;
+import kst4contest.model.ChatPreferences;
 import kst4contest.model.ChatMember;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -149,5 +152,16 @@ class BandOpportunityResolverTest {
                 EnumSet.of(Band.B_432),
                 resolution.getUnworkedEnabledBands(EnumSet.of(Band.B_144, Band.B_432))
         );
+    }
+
+    @Test
+    void the24GhzStationSettingEnablesTheBand(@TempDir Path directory) {
+        ChatPreferences preferences = new ChatPreferences(directory.resolve("preferences.xml"));
+        assertFalse(BandOpportunityResolver.getEnabledStationBands(preferences).contains(Band.B_24G));
+
+        preferences.setStn_bandActive24G(true);
+
+        assertTrue(
+                BandOpportunityResolver.getEnabledStationBands(preferences).contains(Band.B_24G));
     }
 }

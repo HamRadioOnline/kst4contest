@@ -21,6 +21,7 @@
         <stn_bandActive3400>false</stn_bandActive3400>
         <stn_bandActive5600>false</stn_bandActive5600>
         <stn_bandActive10G>false</stn_bandActive10G>
+        <stn_bandActive24G>false</stn_bandActive24G>
     </station>
     <logsynch>
         <logsynch_fileBasedWkdCallInterpreterFileNameReadOnly>SimpleLogFile.txt</logsynch_fileBasedWkdCallInterpreterFileNameReadOnly>

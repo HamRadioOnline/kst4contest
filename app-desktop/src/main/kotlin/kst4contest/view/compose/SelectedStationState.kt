@@ -28,6 +28,7 @@ enum class NotQrvBand(
     B_9("9cm", kst4contest.model.Band.B_3400, { it.isQrv3400 }, { m, qrv -> m.isQrv3400 = qrv }),
     B_6("6cm", kst4contest.model.Band.B_5760, { it.isQrv5600 }, { m, qrv -> m.isQrv5600 = qrv }),
     B_3("3cm", kst4contest.model.Band.B_10G, { it.isQrv10G }, { m, qrv -> m.isQrv10G = qrv }),
+    B_1_2("1.2cm", kst4contest.model.Band.B_24G, { it.isQrv24G }, { m, qrv -> m.isQrv24G = qrv }),
 }
 
 /**

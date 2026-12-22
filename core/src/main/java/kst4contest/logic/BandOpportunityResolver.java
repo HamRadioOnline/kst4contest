@@ -77,9 +77,7 @@ public final class BandOpportunityResolver {
     }
 
     /**
-     * Returns the bands enabled in the local station setup. Bands above 10 GHz
-     * remain excluded because the current preferences do not provide active-band
-     * flags for them.
+     * Returns the bands enabled in the local station setup.
      */
     public static EnumSet<Band> getEnabledStationBands(ChatPreferences preferences) {
         EnumSet<Band> enabledBands = EnumSet.noneOf(Band.class);
@@ -96,6 +94,7 @@ public final class BandOpportunityResolver {
         if (preferences.isStn_bandActive3400()) enabledBands.add(Band.B_3400);
         if (preferences.isStn_bandActive5600()) enabledBands.add(Band.B_5760);
         if (preferences.isStn_bandActive10G()) enabledBands.add(Band.B_10G);
+        if (preferences.isStn_bandActive24G()) enabledBands.add(Band.B_24G);
 
         return enabledBands;
     }
@@ -193,7 +192,7 @@ public final class BandOpportunityResolver {
         if (!member.isQrv3400()) target.add(Band.B_3400);
         if (!member.isQrv5600()) target.add(Band.B_5760);
         if (!member.isQrv10G()) target.add(Band.B_10G);
-        // There is currently no persisted NOT-QRV flag for 24 GHz.
+        if (!member.isQrv24G()) target.add(Band.B_24G);
     }
 
     private static Map<Band, Pattern> createStationNameBandPatterns() {

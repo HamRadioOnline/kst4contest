@@ -273,8 +273,7 @@ public final class ReachabilityService {
     }
 
     /**
-     * Returns the active own bands configured in the station preferences. High bands
-     * above 10 GHz are intentionally ignored for the first version.
+     * Returns the active own bands configured in the station preferences.
      *
      * @return set of enabled bands
      */

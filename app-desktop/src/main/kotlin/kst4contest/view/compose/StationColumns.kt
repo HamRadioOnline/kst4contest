@@ -113,6 +113,8 @@ object StationColumns {
             add(workedColumn("band-5760", "6") { formatBand(it, kst4contest.model.Band.B_5760, it.isWorked5600) })
         if (kst4contest.model.Band.B_10G in activeBands)
             add(workedColumn("band-10g", "3") { formatBand(it, kst4contest.model.Band.B_10G, it.isWorked10G) })
+        if (kst4contest.model.Band.B_24G in activeBands)
+            add(workedColumn("band-24g", "1.2") { formatBand(it, kst4contest.model.Band.B_24G, it.isWorked24G) })
 
         /* Worked-any is always shown, and belongs under the 'worked' group header just like in JavaFX. */
         add(workedColumn("worked-any", "wkdany", group = WORKED_GROUP, weight = 0.7f) { if (it.isWorked) "X" else "" })
@@ -171,5 +173,6 @@ object StationColumns {
         if (!member.isQrv3400 && kst4contest.model.Band.B_3400 in activeBands) append("9cm ")
         if (!member.isQrv5600 && kst4contest.model.Band.B_5760 in activeBands) append("6cm ")
         if (!member.isQrv10G && kst4contest.model.Band.B_10G in activeBands) append("3cm ")
+        if (!member.isQrv24G && kst4contest.model.Band.B_24G in activeBands) append("1.2cm ")
     }.trim()
 }

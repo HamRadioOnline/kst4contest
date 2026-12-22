@@ -80,7 +80,7 @@ Enter your own callsign and Maidenhead locator (6 characters, e.g. `JN49IJ`). Th
 
 ### Active Bands
 
-The **My station uses …** checkboxes define the bands available in the current local station setup. Supported choices are 50 MHz, 70 MHz, 144 MHz, 432 MHz, 1296 MHz, 2320 MHz, 3400 MHz, 5760 MHz and 10 GHz.
+The **My station uses …** checkboxes define the bands available in the current local station setup. Supported choices are 50 MHz, 70 MHz, 144 MHz, 432 MHz, 1296 MHz, 2320 MHz, 3400 MHz, 5760 MHz, 10 GHz and 24 GHz.
 
 This selection controls more than the visible band columns. It is also used for:
 

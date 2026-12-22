@@ -79,6 +79,7 @@ public class ChatMember {
 	boolean qrv3400 = true;
 	boolean qrv5600 = true;
 	boolean qrv10G = true;
+	boolean qrv24G = true;
 	boolean qrvAny = true;
 
 	// Stores the last known frequency per band (Context History)
@@ -298,6 +299,14 @@ public class ChatMember {
 
 	public void setQrv10G(boolean qrv10G) {
 		this.qrv10G = qrv10G;
+	}
+
+	public boolean isQrv24G() {
+		return qrv24G;
+	}
+
+	public void setQrv24G(boolean qrv24G) {
+		this.qrv24G = qrv24G;
 	}
 
 	public boolean isQrvAny() {
@@ -737,6 +746,7 @@ public class ChatMember {
 		this.setQrv3400(true);
 		this.setQrv5600(true);
 		this.setQrv10G(true);
+		this.setQrv24G(true);
 	}
 
 	@Override

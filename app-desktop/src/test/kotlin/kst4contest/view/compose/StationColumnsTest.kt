@@ -40,7 +40,7 @@ class StationColumnsTest {
                 "callsign", "name", "qra", "qrb", "qtf", "qrg", "airscout", "tropo",
                 "score", "activity", "band-50", "band-70", "band-144", "band-432",
                 "band-1296", "band-2320", "band-3400", "band-5760", "band-10g",
-                "worked-any", "not-qrv", "category",
+                "band-24g", "worked-any", "not-qrv", "category",
             ),
             columns().map { it.id },
         )
@@ -52,7 +52,7 @@ class StationColumnsTest {
             listOf(
                 "Callsign", "Name", "QRA", "QRB", "QTF", "QRG", "AP [minutes / pot%]",
                 "Tropo", "Score", "Act", "50", "70", "144", "432", "23",
-                "13", "9", "6", "3", "wkdany", "NOT QRV @", "Category",
+                "13", "9", "6", "3", "1.2", "wkdany", "NOT QRV @", "Category",
             ),
             columns().map { it.title() },
         )
@@ -60,14 +60,14 @@ class StationColumnsTest {
 
     @Test
     fun `the worked columns are grouped under one heading`() {
-        // Without the group, ten columns headed "50 70 144 432 23 13 9 6 3 wkdany"
+        // Without the group, eleven columns headed "50 70 144 432 23 13 9 6 3 1.2 wkdany"
         // say nothing about what they mean. The JavaFX table put them under "worked",
         // and added wkdany last.
         val grouped = columns().filter { it.group == "worked" }.map { it.id }
 
         assertEquals(
             listOf("band-50", "band-70", "band-144", "band-432", "band-1296",
-                "band-2320", "band-3400", "band-5760", "band-10g", "worked-any"),
+                "band-2320", "band-3400", "band-5760", "band-10g", "band-24g", "worked-any"),
             grouped,
         )
     }

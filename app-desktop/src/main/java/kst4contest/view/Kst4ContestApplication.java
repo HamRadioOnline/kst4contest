@@ -610,7 +610,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			case B_3400 -> "9cm";
 			case B_5760 -> "6cm";
 			case B_10G -> "3cm";
-			case B_24G -> "24G";
+			case B_24G -> "1.2cm";
 		};
 	}
 
@@ -3158,6 +3158,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			if (state.isOn(kst4contest.view.compose.StationFilter.HIDE_WORKED_9) && (member.isWorked3400() || !member.isQrv3400())) return false;
 			if (state.isOn(kst4contest.view.compose.StationFilter.HIDE_WORKED_6) && (member.isWorked5600() || !member.isQrv5600())) return false;
 			if (state.isOn(kst4contest.view.compose.StationFilter.HIDE_WORKED_3) && (member.isWorked10G() || !member.isQrv10G())) return false;
+			if (state.isOn(kst4contest.view.compose.StationFilter.HIDE_WORKED_1_2) && (member.isWorked24G() || !member.isQrv24G())) return false;
 
 			return true;
 		};

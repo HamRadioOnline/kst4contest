@@ -147,7 +147,7 @@ private const val CALLSIGN_COLUMN = "callsign"
  * The callsign, a cross for any band worked and one column per band.
  *
  * The bands are those the database stores, under the labels a microwave operator reads:
- * 23, 13, 9, 6 and 3 are centimetres for 1240, 2300, 3400, 5600 and 10 GHz.
+ * 23, 13, 9, 6, 3 and 1.2 are centimetres for 1240, 2300, 3400, 5600 MHz, 10 and 24 GHz.
  */
 private fun workedColumns(): List<DataColumn<ChatMember>> = listOf(
     DataColumn<ChatMember>(
@@ -166,6 +166,7 @@ private fun workedColumns(): List<DataColumn<ChatMember>> = listOf(
     workedColumn("9") { it.isWorked3400 },
     workedColumn("6") { it.isWorked5600 },
     workedColumn("3") { it.isWorked10G },
+    workedColumn("1.2") { it.isWorked24G },
 )
 
 /** Sorts worked stations first: the first click on a band is the question who was worked there. */

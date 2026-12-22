@@ -86,6 +86,7 @@ fun StationTab(state: StationTabState, onRefused: (String) -> Unit = {}) {
             Form.check("3400 MHz", state.stn_bandActive3400) { state.stn_bandActive3400 = it }
             Form.check("5600 MHz", state.stn_bandActive5600) { state.stn_bandActive5600 = it }
             Form.check("10 GHz", state.stn_bandActive10G) { state.stn_bandActive10G = it }
+            Form.check("24 GHz", state.stn_bandActive24G) { state.stn_bandActive24G = it }
         }
 
         Form.section(strings.stationDefaultsSection) {

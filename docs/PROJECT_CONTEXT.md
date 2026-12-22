@@ -148,6 +148,8 @@ Stable updates are offered, downloaded, verified and started after the user agre
 - External logger threads do not read or mutate the user-list mirror. `ChatController` applies global and per-band Worked state to every active variant of the base callsign on the user-interface thread, through `UiDispatcher`, before evaluating a band-upgrade notice.
 - Explicit **Mark as worked** context actions construct the same validated `ExternalLoggedQso` state and use the same controller/database path as logger `contactinfo` handling. The operation is additive and idempotent; it does not provide an Unwork action or create a parallel UI-only store.
 - The established Win-Test handling for 24, 47 and 76 GHz remains unchanged. Their Worked flags are retained, while only frequencies represented by the project `Band` model can create worked-grid state.
+- 24 GHz is a full station band since 1.50 (`stn_bandActive24G`, schema 15 with `worked24G`/`notQRV24G`). 47 and 76 GHz have no project `Band`; their per-band flags exist only at runtime. The UCXLog-compatible band mapping still ends at 10 GHz because the value UCXLog sends for 24 GHz is not verified; do not guess it.
+- An older version sharing a schema 15 file clears the global Worked flag and the row timestamp on expiry or reset but not the 24 GHz columns. `DBController.clearOrphaned24GhzFlags` removes these leftovers when the database is opened.
 
 ### Win-Test log recovery
 

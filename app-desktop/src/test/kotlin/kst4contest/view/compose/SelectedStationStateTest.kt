@@ -118,6 +118,7 @@ class SelectedStationStateTest {
         }
         assertFalse(member.isQrv50)
         assertFalse(member.isQrv10G)
+        assertFalse(member.isQrv24G)
     }
 
     @Test

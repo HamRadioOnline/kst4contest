@@ -59,6 +59,7 @@ enum class WizardBand(
     B3400("3400 MHz", 3400, { it.isStn_bandActive3400() }, { p, on -> p.setStn_bandActive3400(on) }),
     B5600("5600 MHz", 5600, { it.isStn_bandActive5600() }, { p, on -> p.setStn_bandActive5600(on) }),
     B10G("10 GHz", 10000, { it.isStn_bandActive10G() }, { p, on -> p.setStn_bandActive10G(on) }),
+    B24G("24 GHz", 24000, { it.isStn_bandActive24G() }, { p, on -> p.setStn_bandActive24G(on) }),
 }
 
 /**

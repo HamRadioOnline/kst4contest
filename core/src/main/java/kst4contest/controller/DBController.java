@@ -47,7 +47,7 @@ public class DBController {
 	 * marker. The marker is stored in SQLite PRAGMA user_version so the expensive
 	 * normalization rebuild is executed only once per database file.
 	 */
-	private static final int CURRENT_DATABASE_SCHEMA_VERSION = 14;
+	private static final int CURRENT_DATABASE_SCHEMA_VERSION = 15;
 
 	/**
 	 * Minimum interval between two expiration cleanup runs. This avoids repeated full
@@ -264,6 +264,7 @@ public class DBController {
 		versionUpdateOfDBCheckAndChangeV11ToV12();
 		versionUpdateOfDBCheckAndChangeV12ToV13();
 		versionUpdateOfDBCheckAndChangeV13ToV14();
+		versionUpdateOfDBCheckAndChangeV14ToV15();
 
 		if (helper_isDatabaseSchemaVersionOlderThanCurrent() || helper_isCallsignNormalizationMigrationRequired()) {
 			normalizeStoredCallsignsToRawCallsigns();
@@ -271,6 +272,7 @@ public class DBController {
 		}
 
 		resetExpiredWorkedDataIfRequired();
+		clearOrphaned24GhzFlags();
 	}
 
 	/**
@@ -351,6 +353,7 @@ public class DBController {
 						+ "worked10G BOOLEAN DEFAULT 0, "
 						+ "worked50 BOOLEAN DEFAULT 0, "
 						+ "worked70 BOOLEAN DEFAULT 0, "
+						+ "worked24G BOOLEAN DEFAULT 0, "
 						+ "notQRV144 BOOLEAN DEFAULT 0, "
 						+ "notQRV432 BOOLEAN DEFAULT 0, "
 						+ "notQRV1240 BOOLEAN DEFAULT 0, "
@@ -360,6 +363,7 @@ public class DBController {
 						+ "notQRV10G BOOLEAN DEFAULT 0, "
 						+ "notQRV50 BOOLEAN DEFAULT 0, "
 						+ "notQRV70 BOOLEAN DEFAULT 0, "
+						+ "notQRV24G BOOLEAN DEFAULT 0, "
 						+ "lastFlagsChangeEpochMs INTEGER DEFAULT 0"
 						+ ");";
 
@@ -439,6 +443,37 @@ public class DBController {
 			ensureColumnExists("ChatMember", "notQRV70", "BOOLEAN DEFAULT 0");
 		} catch (SQLException e) {
 			throw new RuntimeException("[DBH, ERROR:] Could not migrate database from v1.3 to v1.4", e);
+		}
+	}
+
+	/**
+	 * Updates databases of schema version 14 to version 15 by adding the
+	 * worked/not-QRV columns for the 24 GHz band if they are missing.
+	 */
+	public synchronized void versionUpdateOfDBCheckAndChangeV14ToV15() {
+
+		try {
+			ensureColumnExists("ChatMember", "worked24G", "BOOLEAN DEFAULT 0");
+			ensureColumnExists("ChatMember", "notQRV24G", "BOOLEAN DEFAULT 0");
+		} catch (SQLException e) {
+			throw new RuntimeException("[DBH, ERROR:] Could not migrate database from schema 14 to 15", e);
+		}
+	}
+
+	/**
+	 * Clears 24 GHz flags which an older software version left behind. Such a version may
+	 * share this database file; its expiry and manual reset do not know the 24 GHz columns,
+	 * but they clear the global worked flag and the timestamp of the row. Without this step
+	 * the 24 GHz flags would never expire, because the expiry skips rows without a timestamp.
+	 */
+	private synchronized void clearOrphaned24GhzFlags() {
+
+		try (Statement statement = connection.createStatement()) {
+			statement.executeUpdate("UPDATE ChatMember SET worked24G = 0 WHERE worked24G <> 0 AND worked = 0;");
+			statement.executeUpdate("UPDATE ChatMember SET notQRV24G = 0 "
+					+ "WHERE notQRV24G <> 0 AND lastFlagsChangeEpochMs = 0;");
+		} catch (SQLException e) {
+			throw new RuntimeException("[DBH, ERROR:] Could not clear orphaned 24 GHz flags", e);
 		}
 	}
 
@@ -593,6 +628,7 @@ public class DBController {
 		targetChatMember.setWorked10G(targetChatMember.isWorked10G() || sourceChatMember.isWorked10G());
 		targetChatMember.setWorked50(targetChatMember.isWorked50() || sourceChatMember.isWorked50());
 		targetChatMember.setWorked70(targetChatMember.isWorked70() || sourceChatMember.isWorked70());
+		targetChatMember.setWorked24G(targetChatMember.isWorked24G() || sourceChatMember.isWorked24G());
 
 		targetChatMember.setQrv50(targetChatMember.isQrv50() && sourceChatMember.isQrv50());
 		targetChatMember.setQrv70(targetChatMember.isQrv70() && sourceChatMember.isQrv70());
@@ -603,6 +639,7 @@ public class DBController {
 		targetChatMember.setQrv3400(targetChatMember.isQrv3400() && sourceChatMember.isQrv3400());
 		targetChatMember.setQrv5600(targetChatMember.isQrv5600() && sourceChatMember.isQrv5600());
 		targetChatMember.setQrv10G(targetChatMember.isQrv10G() && sourceChatMember.isQrv10G());
+		targetChatMember.setQrv24G(targetChatMember.isQrv24G() && sourceChatMember.isQrv24G());
 
 		targetChatMember.setLastFlagsChangeEpochMs(
 				Math.max(targetChatMember.getLastFlagsChangeEpochMs(), sourceChatMember.getLastFlagsChangeEpochMs()));
@@ -636,6 +673,7 @@ public class DBController {
 						+ "worked10G = 0, "
 						+ "worked50 = 0, "
 						+ "worked70 = 0, "
+						+ "worked24G = 0, "
 						+ "notQRV144 = 0, "
 						+ "notQRV432 = 0, "
 						+ "notQRV1240 = 0, "
@@ -645,6 +683,7 @@ public class DBController {
 						+ "notQRV10G = 0, "
 						+ "notQRV50 = 0, "
 						+ "notQRV70 = 0, "
+						+ "notQRV24G = 0, "
 						+ "lastFlagsChangeEpochMs = 0 "
 						+ "WHERE lastFlagsChangeEpochMs > 0 AND lastFlagsChangeEpochMs < ?;";
 
@@ -682,8 +721,8 @@ public class DBController {
 		String insertOrUpdateSql =
 				"INSERT INTO ChatMember ("
 						+ "callsign, qra, name, lastActivityDateTime, worked, worked144, worked432, worked1240, worked2300, worked3400, worked5600, worked10G, worked50, worked70, "
-						+ "notQRV144, notQRV432, notQRV1240, notQRV2300, notQRV3400, notQRV5600, notQRV10G, notQRV50, notQRV70, lastFlagsChangeEpochMs"
-						+ ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+						+ "notQRV144, notQRV432, notQRV1240, notQRV2300, notQRV3400, notQRV5600, notQRV10G, notQRV50, notQRV70, lastFlagsChangeEpochMs, worked24G, notQRV24G"
+						+ ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
 						+ "ON CONFLICT(callsign) DO UPDATE SET "
 						+ "qra = excluded.qra, "
 						+ "name = excluded.name, "
@@ -716,6 +755,8 @@ public class DBController {
 			preparedStatement.setInt(22, helper_booleanIntConverter(!chatMemberToStore.isQrv50()));
 			preparedStatement.setInt(23, helper_booleanIntConverter(!chatMemberToStore.isQrv70()));
 			preparedStatement.setLong(24, resolvedLastFlagsChangeEpochMs);
+			preparedStatement.setInt(25, helper_booleanIntConverter(chatMemberToStore.isWorked24G()));
+			preparedStatement.setInt(26, helper_booleanIntConverter(!chatMemberToStore.isQrv24G()));
 			preparedStatement.executeUpdate();
 		} catch (SQLException e) {
 			System.err.println("[DBH, ERROR:] Chatmember could not been stored.");
@@ -797,8 +838,8 @@ public class DBController {
 
 		String resetAllWorkedDataSql =
 				"UPDATE ChatMember SET "
-						+ "worked = 0, worked144 = 0, worked432 = 0, worked1240 = 0, worked2300 = 0, worked3400 = 0, worked5600 = 0, worked10G = 0, worked50 = 0, worked70 = 0, "
-						+ "notQRV144 = 0, notQRV432 = 0, notQRV1240 = 0, notQRV2300 = 0, notQRV3400 = 0, notQRV5600 = 0, notQRV10G = 0, notQRV50 = 0, notQRV70 = 0, "
+						+ "worked = 0, worked144 = 0, worked432 = 0, worked1240 = 0, worked2300 = 0, worked3400 = 0, worked5600 = 0, worked10G = 0, worked50 = 0, worked70 = 0, worked24G = 0, "
+						+ "notQRV144 = 0, notQRV432 = 0, notQRV1240 = 0, notQRV2300 = 0, notQRV3400 = 0, notQRV5600 = 0, notQRV10G = 0, notQRV50 = 0, notQRV70 = 0, notQRV24G = 0, "
 						+ "lastFlagsChangeEpochMs = 0;";
 
 		try (Statement statement = connection.createStatement()) {
@@ -934,6 +975,7 @@ public class DBController {
 						+ "notQRV10G = ?, "
 						+ "notQRV50 = ?, "
 						+ "notQRV70 = ?, "
+						+ "notQRV24G = ?, "
 						+ "lastFlagsChangeEpochMs = ? "
 						+ "WHERE callsign = ?;";
 
@@ -947,8 +989,9 @@ public class DBController {
 			preparedStatement.setInt(7, helper_booleanIntConverter(!chatMemberToStore.isQrv10G()));
 			preparedStatement.setInt(8, helper_booleanIntConverter(!chatMemberToStore.isQrv50()));
 			preparedStatement.setInt(9, helper_booleanIntConverter(!chatMemberToStore.isQrv70()));
-			preparedStatement.setLong(10, System.currentTimeMillis());
-			preparedStatement.setString(11, chatMemberToStore.getCallSignRaw());
+			preparedStatement.setInt(10, helper_booleanIntConverter(!chatMemberToStore.isQrv24G()));
+			preparedStatement.setLong(11, System.currentTimeMillis());
+			preparedStatement.setString(12, chatMemberToStore.getCallSignRaw());
 
 			int affectedRows = preparedStatement.executeUpdate();
 
@@ -977,8 +1020,8 @@ public class DBController {
 		String upsertCompleteRowSql =
 				"INSERT INTO ChatMember ("
 						+ "callsign, qra, name, lastActivityDateTime, worked, worked144, worked432, worked1240, worked2300, worked3400, worked5600, worked10G, worked50, worked70, "
-						+ "notQRV144, notQRV432, notQRV1240, notQRV2300, notQRV3400, notQRV5600, notQRV10G, notQRV50, notQRV70, lastFlagsChangeEpochMs"
-						+ ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+						+ "notQRV144, notQRV432, notQRV1240, notQRV2300, notQRV3400, notQRV5600, notQRV10G, notQRV50, notQRV70, lastFlagsChangeEpochMs, worked24G, notQRV24G"
+						+ ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
 						+ "ON CONFLICT(callsign) DO UPDATE SET "
 						+ "qra = excluded.qra, "
 						+ "name = excluded.name, "
@@ -1002,6 +1045,8 @@ public class DBController {
 						+ "notQRV10G = excluded.notQRV10G, "
 						+ "notQRV50 = excluded.notQRV50, "
 						+ "notQRV70 = excluded.notQRV70, "
+						+ "worked24G = excluded.worked24G, "
+						+ "notQRV24G = excluded.notQRV24G, "
 						+ "lastFlagsChangeEpochMs = excluded.lastFlagsChangeEpochMs;";
 
 		try (PreparedStatement preparedStatement = connection.prepareStatement(upsertCompleteRowSql)) {
@@ -1029,6 +1074,8 @@ public class DBController {
 			preparedStatement.setInt(22, helper_booleanIntConverter(!chatMemberToStore.isQrv50()));
 			preparedStatement.setInt(23, helper_booleanIntConverter(!chatMemberToStore.isQrv70()));
 			preparedStatement.setLong(24, chatMemberToStore.getLastFlagsChangeEpochMs());
+			preparedStatement.setInt(25, helper_booleanIntConverter(chatMemberToStore.isWorked24G()));
+			preparedStatement.setInt(26, helper_booleanIntConverter(!chatMemberToStore.isQrv24G()));
 			preparedStatement.executeUpdate();
 		} catch (SQLException e) {
 			throw new RuntimeException("[DBH, ERROR:] Could not rebuild normalized ChatMember row", e);
@@ -1059,6 +1106,7 @@ public class DBController {
 		builtChatMember.setWorked10G(helper_IntToBooleanConverter(resultSet.getInt("worked10G")));
 		builtChatMember.setWorked50(helper_IntToBooleanConverter(resultSet.getInt("worked50")));
 		builtChatMember.setWorked70(helper_IntToBooleanConverter(resultSet.getInt("worked70")));
+		builtChatMember.setWorked24G(helper_IntToBooleanConverter(resultSet.getInt("worked24G")));
 		builtChatMember.setQrv144(!helper_IntToBooleanConverter(resultSet.getInt("notQRV144")));
 		builtChatMember.setQrv432(!helper_IntToBooleanConverter(resultSet.getInt("notQRV432")));
 		builtChatMember.setQrv1240(!helper_IntToBooleanConverter(resultSet.getInt("notQRV1240")));
@@ -1068,6 +1116,7 @@ public class DBController {
 		builtChatMember.setQrv10G(!helper_IntToBooleanConverter(resultSet.getInt("notQRV10G")));
 		builtChatMember.setQrv50(!helper_IntToBooleanConverter(resultSet.getInt("notQRV50")));
 		builtChatMember.setQrv70(!helper_IntToBooleanConverter(resultSet.getInt("notQRV70")));
+		builtChatMember.setQrv24G(!helper_IntToBooleanConverter(resultSet.getInt("notQRV24G")));
 		builtChatMember.setLastFlagsChangeEpochMs(resultSet.getLong("lastFlagsChangeEpochMs"));
 
 		return builtChatMember;
@@ -1091,6 +1140,7 @@ public class DBController {
 		targetChatMember.setWorked10G(sourceChatMember.isWorked10G());
 		targetChatMember.setWorked50(sourceChatMember.isWorked50());
 		targetChatMember.setWorked70(sourceChatMember.isWorked70());
+		targetChatMember.setWorked24G(sourceChatMember.isWorked24G());
 		targetChatMember.setQrv144(sourceChatMember.isQrv144());
 		targetChatMember.setQrv432(sourceChatMember.isQrv432());
 		targetChatMember.setQrv1240(sourceChatMember.isQrv1240());
@@ -1100,6 +1150,7 @@ public class DBController {
 		targetChatMember.setQrv10G(sourceChatMember.isQrv10G());
 		targetChatMember.setQrv50(sourceChatMember.isQrv50());
 		targetChatMember.setQrv70(sourceChatMember.isQrv70());
+		targetChatMember.setQrv24G(sourceChatMember.isQrv24G());
 		targetChatMember.setLastFlagsChangeEpochMs(sourceChatMember.getLastFlagsChangeEpochMs());
 	}
 
@@ -1129,6 +1180,8 @@ public class DBController {
 			return "worked50";
 		} else if (chatMemberToStore.isWorked70()) {
 			return "worked70";
+		} else if (chatMemberToStore.isWorked24G()) {
+			return "worked24G";
 		}
 
 		return null;
@@ -1173,6 +1226,7 @@ public class DBController {
 				|| chatMemberToStore.isWorked10G()
 				|| chatMemberToStore.isWorked50()
 				|| chatMemberToStore.isWorked70()
+				|| chatMemberToStore.isWorked24G()
 				|| !chatMemberToStore.isQrv144()
 				|| !chatMemberToStore.isQrv432()
 				|| !chatMemberToStore.isQrv1240()
@@ -1180,6 +1234,7 @@ public class DBController {
 				|| !chatMemberToStore.isQrv3400()
 				|| !chatMemberToStore.isQrv5600()
 				|| !chatMemberToStore.isQrv10G()
+				|| !chatMemberToStore.isQrv24G()
 				|| !chatMemberToStore.isQrv50()
 				|| !chatMemberToStore.isQrv70();
 	}

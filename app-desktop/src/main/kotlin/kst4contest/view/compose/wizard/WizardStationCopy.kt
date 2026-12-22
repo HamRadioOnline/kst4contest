@@ -41,6 +41,7 @@ internal fun copyStation(from: ChatPreferences, to: ChatPreferences) {
     to.setStn_bandActive3400(from.isStn_bandActive3400())
     to.setStn_bandActive5600(from.isStn_bandActive5600())
     to.setStn_bandActive10G(from.isStn_bandActive10G())
+    to.setStn_bandActive24G(from.isStn_bandActive24G())
 
     // Antenna, defaults and everything the path analysis needs to know about the site.
     to.setStn_antennaBeamWidthDeg(from.getStn_antennaBeamWidthDeg())

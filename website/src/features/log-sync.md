@@ -47,7 +47,7 @@ The general UDP listener processes packets from UCXLog, N1MM+, QARTest and DXLog
 
 ## Native Win-Test integration
 
-Win-Test uses a separate listener for its native network protocol. KST4Contest resolves the Win-Test band ID, including 50 and 70 MHz, and stores the resulting Worked information in the same internal database.
+Win-Test uses a separate listener for its native network protocol. KST4Contest resolves the Win-Test band ID, including 50 MHz, 70 MHz and 24 GHz, and stores the resulting Worked information in the same internal database.
 
 QSOs logged before KST4Contest was started are recovered from Win-Test as well. As soon as a Win-Test station is detected, the missing part of its log is requested over the native protocol, so stations already worked are marked as worked even when the client joins the contest late. The recovery needs no setting, keeps running to close gaps caused by lost packets, and covers every log in a multi-station network.
 
@@ -61,7 +61,7 @@ Win-Test can additionally receive skeds created in KST4Contest. The handover onl
 
 ## Stored state and limitations
 
-Worked, NOT-QRV and worked-grid information received through the network interfaces, together with manual marks, is stored in the internal SQLite database and restored after a restart. Contest-related records expire automatically after three days.
+Worked, NOT-QRV and worked-grid information received through the network interfaces, together with manual marks, is stored in the internal SQLite database and restored after a restart. Contest-related records expire automatically after three days. Per-band marks are kept from 50 MHz to 24 GHz; for 47 and 76 GHz only the global Worked mark survives a restart.
 
 ![Workedstn database tab showing worked callsigns per band and reset controls](/manual/assets/client_settings_window_workeddb.png)
 
