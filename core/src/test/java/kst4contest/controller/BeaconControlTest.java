@@ -3,7 +3,13 @@ package kst4contest.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 
 import java.nio.file.Path;
 
@@ -12,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
+import kst4contest.model.ChatCategory;
+import kst4contest.model.ChatMember;
 import kst4contest.model.ChatPreferences;
 import kst4contest.model.ThreadStateMessage;
 
@@ -79,6 +87,55 @@ class BeaconControlTest {
 		assertTrue(preferences.isBcn_beaconsEnabledMainCat());
 		assertFalse(preferences.isBcn_beaconsEnabledSecondCat());
 		assertLastDescription("1/2");
+	}
+
+	/** The run QRG guard (#84): own spot once, QRG reply on hold until the radio is back. */
+	@Test
+	void leavingTheRunQrgSpotsItOnceAndPausesTheReplyUntilTheReturn() {
+		DXClusterThreadPooledServer server = mock(DXClusterThreadPooledServer.class);
+		ChatController guarded = guardedController(server);
+		preferences.setMessageHandling_runQrgGuardEnabled(true);
+		ChatCategory main = new ChatCategory(ChatCategory.VUHF);
+		ChatCategory second = new ChatCategory(ChatCategory.MICROWAVE);
+		guarded.setChatCategorySecondChat(second);
+
+		guarded.setMainBeaconEnabled(true);
+		assertFalse(guarded.isQrgAnswerPaused(main));
+
+		guarded.applyExternalQrg(RadioSlot.FIRST, "144.350.00", 144_350_000L);
+		guarded.applyExternalQrg(RadioSlot.FIRST, "144.360.00", 144_360_000L);
+
+		ArgumentCaptor<ChatMember> spot = ArgumentCaptor.forClass(ChatMember.class);
+		verify(server, timeout(5_000)).broadcastSingleDXClusterEntryToLoggers(spot.capture());
+		assertEquals("DL1ABC", spot.getValue().getCallSign());
+		assertEquals("144.300.5", spot.getValue().getFrequency().get());
+		assertTrue(guarded.isQrgAnswerPaused(main));
+		assertFalse(guarded.isQrgAnswerPaused(second));
+
+		guarded.applyExternalQrg(RadioSlot.FIRST, "144.301.00", 144_301_000L);
+		assertFalse(guarded.isQrgAnswerPaused(main));
+		assertFalse(preferences.isBcn_beaconsEnabledMainCat(), "the beacon waits for the operator");
+	}
+
+	@Test
+	void withoutTheGuardAQsyOnlySwitchesTheBeaconOff() {
+		DXClusterThreadPooledServer server = mock(DXClusterThreadPooledServer.class);
+		ChatController guarded = guardedController(server);
+
+		guarded.setMainBeaconEnabled(true);
+		guarded.applyExternalQrg(RadioSlot.FIRST, "144.350.00", 144_350_000L);
+
+		assertFalse(preferences.isBcn_beaconsEnabledMainCat());
+		assertFalse(guarded.isQrgAnswerPaused(new ChatCategory(ChatCategory.VUHF)));
+		verify(server, after(200).never()).broadcastSingleDXClusterEntryToLoggers(any());
+	}
+
+	private ChatController guardedController(DXClusterThreadPooledServer server) {
+		preferences.setStn_loginCallSign("DL1ABC-2");
+		preferences.setMYQRGFirstCat("144.300.50");
+		ChatController guarded = spy(controller);
+		doReturn(server).when(guarded).getDxClusterServer();
+		return guarded;
 	}
 
 	@Test

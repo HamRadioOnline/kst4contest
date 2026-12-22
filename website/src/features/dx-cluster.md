@@ -48,7 +48,9 @@ KST4Contest deliberately does not forward every frequency mentioned in the chat.
 
 A spot can also be triggered deliberately. Select a station on the station map and use **Trigger cluster spot** in the detail panel. This manual action does not require a directed message, a match with the maximum QRB or a match with the configured antenna beamwidth. It uses the selected station and its known QRG directly.
 
-For either route, at least one DX-Cluster client must be connected to receive the spot. Both automatic and manual spots remain inside the local or trusted station network; KST4Contest does not forward them to a public DX Cluster.
+A third spot is optional: with **Pause the QRG answer away from the run QRG** enabled, your own run QRG is spotted once when the radio leaves it. See [Automatic Private Replies](/features/automatic-replies/).
+
+For every route, at least one DX-Cluster client must be connected to receive the spot. All spots remain inside the local or trusted station network; KST4Contest does not forward them to a public DX Cluster.
 
 ## How is the directional opportunity derived?
 

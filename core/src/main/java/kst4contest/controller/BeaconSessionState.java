@@ -43,6 +43,7 @@ final class BeaconSessionState {
                 } else {
                     target.enabled = true;
                     target.failed = false;
+                    target.leftRunQrgHz = null;
                     OptionalLong reference = ownQrg(channel, preferences);
                     target.referenceHz = reference.isPresent() ? reference.getAsLong() : null;
                     accepted = true;
@@ -62,6 +63,8 @@ final class BeaconSessionState {
         OptionalLong parsed = BeaconFrequencyParser.parseHz(value);
         synchronized (this) {
             ChannelState target = state(channel);
+            // A QRG typed by the operator is a decision, not a QSY: no longer "away".
+            target.leftRunQrgHz = null;
             if (target.enabled) {
                 target.referenceHz = parsed.isPresent() ? parsed.getAsLong() : null;
             }
@@ -70,7 +73,12 @@ final class BeaconSessionState {
         project(preferences);
     }
 
-    void onExternalQrgChanged(Channel channel, long frequencyHz, ChatPreferences preferences) {
+    /**
+     * @return the run QRG when this report left it, that is when it switched the beacon off;
+     *         empty for every other report
+     */
+    OptionalLong onExternalQrgChanged(Channel channel, long frequencyHz, ChatPreferences preferences) {
+        OptionalLong leftRunQrg = OptionalLong.empty();
         boolean valid = frequencyHz > 0L && ownQrg(channel, preferences).isPresent();
         synchronized (this) {
             ChannelState target = state(channel);
@@ -81,12 +89,24 @@ final class BeaconSessionState {
                     target.referenceHz = frequencyHz;
                 } else if (absoluteDifference(target.referenceHz, frequencyHz)
                         > MAX_AUTOMATIC_QRG_DELTA_HZ) {
+                    leftRunQrg = OptionalLong.of(target.referenceHz);
                     target.disable(InactiveReason.AUTOMATIC_QRG_CHANGE);
+                    target.leftRunQrgHz = leftRunQrg.getAsLong();
                 }
+            } else if (valid && target.leftRunQrgHz != null
+                    && absoluteDifference(target.leftRunQrgHz, frequencyHz)
+                            <= MAX_AUTOMATIC_QRG_DELTA_HZ) {
+                target.leftRunQrgHz = null;
             }
             revalidateEnabled(preferences);
         }
         project(preferences);
+        return leftRunQrg;
+    }
+
+    /** Whether the radio left the QRG its beacon was calling on and has not come back. */
+    synchronized boolean isAwayFromRunQrg(Channel channel) {
+        return state(channel).leftRunQrgHz != null;
     }
 
     void onTemplateChanged(Channel channel, ChatPreferences preferences) {
@@ -206,12 +226,15 @@ final class BeaconSessionState {
         private boolean enabled;
         private boolean failed;
         private Long referenceHz;
+        /** The run QRG after an automatic QSY switched the beacon off; null while not away. */
+        private Long leftRunQrgHz;
         private InactiveReason reason = InactiveReason.NOT_ACTIVATED_THIS_SESSION;
 
         private void reset() {
             enabled = false;
             failed = false;
             referenceHz = null;
+            leftRunQrgHz = null;
             reason = InactiveReason.NOT_ACTIVATED_THIS_SESSION;
         }
 

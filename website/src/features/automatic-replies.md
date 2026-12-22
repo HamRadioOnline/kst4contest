@@ -65,6 +65,18 @@ When both functions are enabled, a recognised QRG request receives the QRG reply
 
 ![Automatic private reply and QRG reply configuration in Messagehandling settings](/manual/assets/client_settings_window_messagehandling.png)
 
+## Away from the run QRG
+
+During a sked or a band scan, the radio is not where a caller should look for you. The option **Pause the QRG answer away from the run QRG** covers this case. It is off by default.
+
+The run QRG is the QRG on which your beacon was active. When the logger or Win-Test reports a QRG more than 5 kHz away:
+
+- the beacon switches off, as it does without this option;
+- QRG requests in that chat category remain unanswered; and
+- your own callsign with the run QRG is sent once as a spot to the loggers connected to the [local DX Cluster server](/features/dx-cluster/), so that the band map shows the way back.
+
+QRG replies resume when the radio is back within 5 kHz, when you enter a QRG by hand or when you enable the beacon again. The beacon itself stays off until you enable it. Without an active beacon there is no run QRG, and the option has no effect.
+
 ## Category and callsign remain part of the message
 
 An automatic reply is addressed to the complete callsign of the sender, including any visible suffix. It is also sent through the same chat category as the incoming message.

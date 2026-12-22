@@ -220,6 +220,23 @@ class MessageBusManagementThreadAutoAnswerTest {
 
     @Test
     @Timeout(10)
+    void aPausedQrgAnswerSendsNothingNotEvenTheGeneralReply() throws InterruptedException {
+        prefs.setMessageHandling_autoAnswerEnabled(true);
+        prefs.setMessageHandling_autoAnswerTextMainCat("not qrv");
+        when(controller.isQrgAnswerPaused(any())).thenReturn(true);
+
+        runThrough(
+                chatFrame(2, REMOTE_CALL, "ur qrg?", MY_CALL));
+        assertTrue(txBus.isEmpty());
+
+        runThrough(
+                chatFrame(2, REMOTE_CALL, "hi", MY_CALL));
+        assertTrue(txBus.peek().getMessageText().endsWith("not qrv *a*"),
+                "other messages are answered as before");
+    }
+
+    @Test
+    @Timeout(10)
     void emptyQrgIsNotAnsweredAndDoesNotConsumeTheCooldown()
             throws InterruptedException {
         prefs.setMYQRGFirstCat("");

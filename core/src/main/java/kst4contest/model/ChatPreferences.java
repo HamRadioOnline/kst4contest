@@ -396,6 +396,8 @@ public class ChatPreferences {
 	boolean messageHandling_autoAnswerEnabledSecondCat = false;
 
 	boolean messageHandling_autoAnswerToQRGRequestEnabled;
+	/** Pauses the QRG reply and spots the own run QRG once an automatic QSY left it. */
+	private boolean messageHandling_runQrgGuardEnabled = false;
 	/** Text of the QRG reply; the variables are described in QrgAnswerTemplate. */
 	String messageHandling_qrgAnswerText = "QRG is: REPLYQRG REPLYQTF";
 	private volatile boolean messageHandling_debugModeToFileEnabled = true;
@@ -973,6 +975,14 @@ public class ChatPreferences {
 
 	public void setMessageHandling_autoAnswerToQRGRequestEnabled(boolean messageHandling_autoAnswerToQRGRequestEnabled) {
 		this.messageHandling_autoAnswerToQRGRequestEnabled = messageHandling_autoAnswerToQRGRequestEnabled;
+	}
+
+	public boolean isMessageHandling_runQrgGuardEnabled() {
+		return messageHandling_runQrgGuardEnabled;
+	}
+
+	public void setMessageHandling_runQrgGuardEnabled(boolean messageHandling_runQrgGuardEnabled) {
+		this.messageHandling_runQrgGuardEnabled = messageHandling_runQrgGuardEnabled;
 	}
 
 	public String getMessageHandling_qrgAnswerText() {
@@ -2337,6 +2347,10 @@ public class ChatPreferences {
 			qrgAnswerText.setTextContent(this.getMessageHandling_qrgAnswerText());
 			messageHandling.appendChild(qrgAnswerText);
 
+			Element runQrgGuardEnabled = doc.createElement("runQrgGuardEnabled");
+			runQrgGuardEnabled.setTextContent(String.valueOf(this.isMessageHandling_runQrgGuardEnabled()));
+			messageHandling.appendChild(runQrgGuardEnabled);
+
 			Element debugModeToFileEnabled = doc.createElement(
 					"messageHandling_debugModeToFileEnabled");
 			debugModeToFileEnabled.setTextContent(
@@ -3311,6 +3325,10 @@ public class ChatPreferences {
 						messageHandlingEl,
 						messageHandling_qrgAnswerText,
 						"qrgAnswerText");
+				messageHandling_runQrgGuardEnabled = getBoolean(
+						messageHandlingEl,
+						messageHandling_runQrgGuardEnabled,
+						"runQrgGuardEnabled");
 
 				messageHandling_autoAnswerTextSecondCat = getText(
 						messageHandlingEl,

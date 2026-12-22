@@ -35,6 +35,14 @@ fun MessageHandlingTab(state: MessageHandlingTabState) {
                 strings.messageHandlingQrgAnswerHint,
                 style = MaterialTheme.typography.bodySmall,
             )
+            Form.check(
+                strings.messageHandlingRunQrgGuardEnabled,
+                state.runQrgGuardEnabled,
+            ) { state.runQrgGuardEnabled = it }
+            Text(
+                strings.messageHandlingRunQrgGuardHint,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         Form.section(strings.messageHandlingDiagnosticsSection) {

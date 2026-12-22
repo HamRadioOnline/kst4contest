@@ -174,6 +174,7 @@ class DraftedSettingsTableTest {
         flag("auto answer", { it.messages.autoAnswerEnabled }) { f, v -> f.messages.autoAnswerEnabled = v },
         Case("auto answer text", { it.messages.autoAnswerText += " x" }, { it.prefs.getMessageHandling_autoAnswerTextMainCat() }),
         flag("QRG answer", { it.messages.autoAnswerToQRGRequestEnabled }) { f, v -> f.messages.autoAnswerToQRGRequestEnabled = v },
+        flag("run QRG guard", { it.messages.runQrgGuardEnabled }) { f, v -> f.messages.runQrgGuardEnabled = v },
         Case("QRG answer text", { it.messages.qrgAnswerText += " x" }, { it.prefs.getMessageHandling_qrgAnswerText() }),
         flag("debug to file", { it.messages.debugModeToFileEnabled }) { f, v -> f.messages.debugModeToFileEnabled = v },
 

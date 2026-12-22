@@ -74,6 +74,49 @@ class BeaconSessionStateTest {
     }
 
     @Test
+    void leavingTheRunQrgIsReportedOnceAndEndsWithTheReturn() {
+        preferences.setMYQRGFirstCat("144.300");
+        assertTrue(state.setEnabled(MAIN, true, preferences));
+
+        assertTrue(state.onExternalQrgChanged(MAIN, 144_305_000L, preferences).isEmpty());
+        assertFalse(state.isAwayFromRunQrg(MAIN));
+
+        assertEquals(144_300_000L,
+                state.onExternalQrgChanged(MAIN, 144_350_000L, preferences).orElseThrow());
+        assertTrue(state.onExternalQrgChanged(MAIN, 144_360_000L, preferences).isEmpty());
+        assertTrue(state.isAwayFromRunQrg(MAIN));
+        assertFalse(state.isAwayFromRunQrg(SECOND));
+
+        state.onExternalQrgChanged(MAIN, 144_304_000L, preferences);
+        assertFalse(state.isAwayFromRunQrg(MAIN));
+        assertFalse(state.isEnabled(MAIN), "the beacon waits for the operator");
+    }
+
+    @Test
+    void anOperatorDecisionEndsTheAbsence() {
+        for (Runnable decision : java.util.List.<Runnable>of(
+                () -> state.onManualQrgChanged(MAIN, "144.350", preferences),
+                () -> state.setEnabled(MAIN, true, preferences),
+                () -> state.resetSession(preferences))) {
+            preferences.setMYQRGFirstCat("144.300");
+            state.setEnabled(MAIN, true, preferences);
+            state.onExternalQrgChanged(MAIN, 144_350_000L, preferences);
+            assertTrue(state.isAwayFromRunQrg(MAIN));
+
+            decision.run();
+
+            assertFalse(state.isAwayFromRunQrg(MAIN));
+        }
+    }
+
+    @Test
+    void withoutABeaconThereIsNoRunQrgToLeave() {
+        preferences.setMYQRGFirstCat("144.300");
+        assertTrue(state.onExternalQrgChanged(MAIN, 144_350_000L, preferences).isEmpty());
+        assertFalse(state.isAwayFromRunQrg(MAIN));
+    }
+
+    @Test
     void invalidManualQrgDisablesEveryActiveTemplateThatNeedsIt() {
         preferences.setMYQRGFirstCat("144.300");
         preferences.setBcn_beaconTextMainCat("CQ MYQRG");

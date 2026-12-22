@@ -43,6 +43,11 @@ class MessageHandlingTabState(
         { prefs.isMessageHandling_autoAnswerToQRGRequestEnabled() },
     ) { prefs.setMessageHandling_autoAnswerToQRGRequestEnabled(it) }
 
+    /** Pauses the QRG reply and spots the run QRG while the radio is away from it. */
+    var runQrgGuardEnabled: Boolean by draft.setting(
+        { prefs.isMessageHandling_runQrgGuardEnabled() },
+    ) { prefs.setMessageHandling_runQrgGuardEnabled(it) }
+
     /** Text of the QRG reply, with the message variables plus REPLYQRG and REPLYQTF. */
     var qrgAnswerText: String by draft.setting(
         { prefs.getMessageHandling_qrgAnswerText() },

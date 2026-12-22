@@ -3542,8 +3542,52 @@ private SimpleRoster<String>
 		BeaconSessionState.Channel channel = slot == RadioSlot.FIRST
 				? BeaconSessionState.Channel.MAIN
 				: BeaconSessionState.Channel.SECOND;
-		beaconSessionState.onExternalQrgChanged(channel, frequencyHz, getChatPreferences());
+		OptionalLong leftRunQrg =
+				beaconSessionState.onExternalQrgChanged(channel, frequencyHz, getChatPreferences());
 		publishBeaconStatus("QRG updated by logging software.");
+		if (leftRunQrg.isPresent() && getChatPreferences().isMessageHandling_runQrgGuardEnabled()) {
+			spotOwnRunQrg(leftRunQrg.getAsLong());
+		}
+	}
+
+	/**
+	 * Puts the run QRG just left into the logger's band map, so the operator finds the way
+	 * back after a sked or a band scan. Goes only to the loggers connected to the local DX
+	 * Cluster server; without a running server nothing happens.
+	 */
+	private void spotOwnRunQrg(long frequencyHz) {
+		DXClusterThreadPooledServer server = getDxClusterServer();
+		String ownCall = getChatPreferences().getStn_loginCallSign();
+		if (server == null || ownCall == null || ownCall.isBlank()) {
+			return;
+		}
+
+		ChatMember ownRun = new ChatMember();
+		// The chat suffix (DL1ABC-2) names a chat login, not the station on the air.
+		ownRun.setCallSign(ownCall.trim().replaceFirst("-\\d+$", ""));
+		ownRun.setFrequency(new SimpleValue<>(String.format(Locale.ROOT, "%d.%03d.%d",
+				frequencyHz / 1_000_000L, frequencyHz / 1_000L % 1_000L, frequencyHz / 100L % 10L)));
+		ownRun.setQra("own RUN QRG");
+		// QRG reports arrive on the UI thread, and a logger that stops reading blocks the write.
+		Thread sender = new Thread(
+				() -> server.broadcastSingleDXClusterEntryToLoggers(ownRun), "Own-run-QRG-spot");
+		sender.setDaemon(true);
+		sender.start();
+	}
+
+	/**
+	 * Whether the automatic QRG reply is on hold for a chat category: its radio left the run
+	 * QRG, so the current QRG is a sked or a band scan rather than where to call.
+	 */
+	boolean isQrgAnswerPaused(ChatCategory category) {
+		if (!getChatPreferences().isMessageHandling_runQrgGuardEnabled()) {
+			return false;
+		}
+		boolean second = category != null
+				&& chatCategorySecondChat != null
+				&& category.getCategoryNumber() == chatCategorySecondChat.getCategoryNumber();
+		return beaconSessionState.isAwayFromRunQrg(
+				second ? BeaconSessionState.Channel.SECOND : BeaconSessionState.Channel.MAIN);
 	}
 
 	/** Revalidates the applied main-category template. */

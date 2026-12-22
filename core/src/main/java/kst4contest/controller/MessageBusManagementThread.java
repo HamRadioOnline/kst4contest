@@ -814,7 +814,11 @@ public class MessageBusManagementThread extends Thread {
 
 					ChatMember incomingSender = newMessageArrived.getSender();
 
-					autoAnswerTextCandidate = buildAutoAnswerMessageText(
+					// On hold, a QRG request gets no reply at all, not the general one either.
+					boolean qrgAnswerPaused = qrgRequested
+							&& this.client.isQrgAnswerPaused(newMessageArrived.getChatCategory());
+
+					autoAnswerTextCandidate = qrgAnswerPaused ? null : buildAutoAnswerMessageText(
 							incomingSender == null ? null : incomingSender.getCallSign(),
 							// Diagnostics only: same fallback as autoAnswerCooldownKey.
 							newMessageArrived.getChatCategory() != null || incomingSender == null

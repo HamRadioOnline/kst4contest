@@ -61,8 +61,8 @@ class DrawingLayerRegressionTest(@TempDir private val tempDir: Path) {
         // The real tab, not a field in isolation: the fault was in the wiring between them.
         setContent(themed { MessageHandlingTab(state) })
 
-        // MessageHandlingTab has exactly one text field, so this finder is unambiguous.
-        onNode(hasSetTextAction()).performTextInput("qrv 144.300")
+        // The first field is the answer text; the QRG answer has its own further down.
+        onAllNodes(hasSetTextAction())[0].performTextInput("qrv 144.300")
 
         assertEquals(
             "qrv 144.300",
