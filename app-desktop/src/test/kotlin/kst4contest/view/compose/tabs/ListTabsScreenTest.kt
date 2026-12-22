@@ -4,6 +4,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -139,6 +141,31 @@ class ListTabsScreenTest {
         waitForIdle()
 
         assertEquals(1, w.viewRefreshes)
+        onNodeWithText("OK1XYZ").assertExists()
+        onNodeWithText("DL1ABC").assertDoesNotExist()
+    }
+
+    @Test
+    fun aQsoLoggedWhileTheTabIsOpenAppearsWithoutARefresh() = runComposeUiTest {
+        val w = Worked()
+        showTab { WorkedDatabaseTab(w.state) }
+
+        runOnIdle { w.roster.add(ChatMember().apply { callSign = "OK1XYZ" }) }
+        waitForIdle()
+
+        onNodeWithText("OK1XYZ").assertExists()
+        assertEquals(0, w.viewRefreshes)
+    }
+
+    @Test
+    fun theSearchNarrowsTheRowsByCallsign() = runComposeUiTest {
+        val w = Worked()
+        w.roster.add(ChatMember().apply { callSign = "OK1XYZ" })
+        showTab { WorkedDatabaseTab(w.state) }
+
+        onNodeWithTag(WORKED_SEARCH_TAG).performScrollTo().performTextInput("ok1")
+        waitForIdle()
+
         onNodeWithText("OK1XYZ").assertExists()
         onNodeWithText("DL1ABC").assertDoesNotExist()
     }

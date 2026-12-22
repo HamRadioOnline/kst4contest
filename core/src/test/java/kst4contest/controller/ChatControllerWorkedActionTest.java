@@ -6,7 +6,9 @@ import kst4contest.model.ChatMember;
 import org.junit.jupiter.api.Test;
 
 import java.sql.SQLException;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -44,6 +46,34 @@ class ChatControllerWorkedActionTest {
                         && "JN75AA".equals(member.getQra())));
         verify(database).upsertWorkedGrossField(
                 Band.B_432, "JN75AA", "9A0BB", "MANUAL");
+    }
+
+    @Test
+    void aStoredQsoUpdatesItsRowInTheWorkedDatabaseList() throws SQLException {
+        DBController database = mock(DBController.class);
+        when(database.updateWkdInfoOnChatMember(argThat(member -> member != null)))
+                .thenReturn(true);
+        when(database.fetchChatMemberWkdDataForOnlyOneCallsignFromDB(argThat(member -> member != null)))
+                .thenAnswer(call -> {
+                    ChatMember row = call.getArgument(0);
+                    row.setWorked(true);
+                    row.setWorked432(true);
+                    return row;
+                });
+        ChatController controller = new ChatController();
+        controller.setDbHandler(database);
+        controller.setLst_DBBasedWkdCallSignList(List.of(
+                member("DL1ABC", 2, "JO50AA"), member("9A0BB", 2, "JN75AA")));
+
+        assertTrue(controller.markStationWorkedOnBand(member("9A0BB-70", 3, "JN75AA"), Band.B_432));
+        assertTrue(controller.markStationWorkedOnBand(member("OK1XYZ", 3, "JO70AA"), Band.B_432));
+
+        List<ChatMember> rows = controller.getLst_DBBasedWkdCallSignList().snapshot();
+        assertEquals(List.of("DL1ABC", "9A0BB", "OK1XYZ"),
+                rows.stream().map(ChatMember::getCallSignRaw).toList());
+        assertFalse(rows.get(0).isWorked());
+        assertTrue(rows.get(1).isWorked432());
+        assertTrue(rows.get(2).isWorked432());
     }
 
     @Test

@@ -4647,7 +4647,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 	 */
 	@Override
 	public void refreshWorkedStationsView() {
-		// nothing to do: the Compose tab re-reads the roster
+		chatcontroller.refreshWorkedStateAndDatabaseListFromDatabase();
 	}
 
 	@Override

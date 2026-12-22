@@ -1,5 +1,7 @@
 package kst4contest.view.compose.tabs
 
+import kst4contest.model.ChatMember
+import kst4contest.observe.SimpleRoster
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -67,6 +69,38 @@ class WorkedDatabaseTabStateTest {
         assertFalse(r.guiRefreshed,
             "clearing the runtime lists after a failed database reset would show the "
                 + "operator a state the database does not have")
+    }
+
+    private fun station(call: String, on432: Boolean = false) = ChatMember().apply {
+        callSign = call
+        isWorked432 = on432
+    }
+
+    @Test
+    fun `sorting by a band lists the worked stations first`() {
+        val roster = SimpleRoster<ChatMember>().apply {
+            setAll(listOf(station("OK1XYZ", on432 = true), station("DL1ABC"), station("9A0BB", on432 = true)))
+        }
+        val state = WorkedDatabaseTabState({ 0 }, { }, { }, roster)
+        assertEquals(listOf("9A0BB", "DL1ABC", "OK1XYZ"), state.table.visibleRows.map { it.callSign })
+
+        state.table.toggleSort("worked-432")
+
+        assertEquals(listOf("9A0BB", "OK1XYZ", "DL1ABC"), state.table.visibleRows.map { it.callSign })
+    }
+
+    @Test
+    fun `the roster is followed only until the tab is gone`() {
+        val roster = SimpleRoster<ChatMember>()
+        val state = WorkedDatabaseTabState({ 0 }, { }, { }, roster)
+        val stop = state.followRoster()
+
+        roster.add(station("DL1ABC"))
+        assertEquals(1, state.workedStations.size)
+
+        stop()
+        roster.add(station("OK1XYZ"))
+        assertEquals(1, state.workedStations.size)
     }
 
     @Test

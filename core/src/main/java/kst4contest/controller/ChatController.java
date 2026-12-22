@@ -2889,6 +2889,7 @@ private SimpleRoster<String>
 				workedCall.setLastActivity(new Utils4KST().time_generateActualTimeInDateFormat());
 				dbHandler.storeChatMember(workedCall);
 			}
+			refreshWorkedDatabaseRow(workedCall.getCallSignRaw());
 			return true;
 		} catch (SQLException exception) {
 			LOGGER.log(Level.WARNING,
@@ -2896,6 +2897,34 @@ private SimpleRoster<String>
 					exception);
 			return false;
 		}
+	}
+
+	/**
+	 * Brings one row of the worked-database table up to date after a QSO was stored, so
+	 * the open settings tab shows it without a manual refresh. Reads only that row: a log
+	 * recovery delivers hundreds of QSOs in a burst.
+	 */
+	private void refreshWorkedDatabaseRow(String rawCallSign) {
+		if (rawCallSign == null || rawCallSign.isBlank()) {
+			return;
+		}
+
+		ChatMember requested = new ChatMember();
+		requested.setCallSign(rawCallSign);
+		ChatMember stored = dbHandler.fetchChatMemberWkdDataForOnlyOneCallsignFromDB(requested);
+		if (stored == null) {
+			return;
+		}
+
+		runOnFxThread(() -> lst_DBBasedWkdCallSignList.mutate(rows -> {
+			for (int index = 0; index < rows.size(); index++) {
+				if (rawCallSign.equals(rows.get(index).getCallSignRaw())) {
+					rows.set(index, stored);
+					return;
+				}
+			}
+			rows.add(stored);
+		}));
 	}
 
 	/**

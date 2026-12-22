@@ -65,6 +65,8 @@ Worked, NOT-QRV and worked-grid information received through the network interfa
 
 ![Workedstn database tab showing worked callsigns per band and reset controls](/manual/assets/client_settings_window_workeddb.png)
 
+The table lists every callsign stored in the database. New QSOs appear while the tab is open. A click on a column header sorts the table; on a band column, the worked stations come first. The search field narrows the list to callsigns containing the entered text.
+
 Simplelogfile marks follow a different data flow: they remain runtime state derived from the selected file. The file is read again after a restart and has no automatic contest reset. A database reset does not change or empty it. Callsigns contained in the file are marked as worked again during the next evaluation within one minute.
 
 KST4Contest can only use the fields supplied by the selected interface. Missing band or locator data is not reconstructed from guesswork. This makes the result less complete in some cases, but also avoids turning an incomplete log packet into incorrect Worked information.
