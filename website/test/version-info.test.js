@@ -468,3 +468,22 @@ test("reads tags that carry attributes", () => {
         "1.41.1"
     );
 });
+
+test("a short change list stays as it is", () => {
+    assert.equal(generateVersionInfo.shortenChanges("- one\n- two", 300), "- one\n- two");
+    assert.equal(generateVersionInfo.shortenChanges("- one\n- two", 11), "- one\n- two");
+});
+
+test("a long change list ends after its last complete line", () => {
+    assert.equal(generateVersionInfo.shortenChanges("- one\n- two\n- three", 14), "- one\n- two");
+    assert.equal(generateVersionInfo.shortenChanges("- one\r\n- two\r\n- three", 16), "- one\r\n- two");
+    // The limit falls exactly on the line break: the line before it is complete.
+    assert.equal(generateVersionInfo.shortenChanges("- one\n- two\n- three", 11), "- one\n- two");
+});
+
+test("a first line above the limit is cut between words and marked", () => {
+    assert.equal(generateVersionInfo.shortenChanges("- alpha beta gamma", 14), "- alpha beta\u2026");
+    assert.equal(generateVersionInfo.shortenChanges("abcdefghij", 5), "abcd\u2026");
+    // Cutting at the only space would leave nothing but the list dash.
+    assert.equal(generateVersionInfo.shortenChanges("- abcdefghijkl", 10), "- abcdefg\u2026");
+});

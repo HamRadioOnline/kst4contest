@@ -142,6 +142,26 @@ function escapeXml(value) {
         .replace(/>/g, "&gt;");
 }
 
+/**
+ * Shortens a change list to at most limit characters without breaking a line apart:
+ * it ends after the last complete line. Only when the first line alone is too long
+ * is that line cut, between two words if possible, and marked with an ellipsis.
+ */
+function shortenChanges(text, limit) {
+    if (text.length <= limit) {
+        return text;
+    }
+    // One character more, so a line that ends exactly at the limit counts as complete.
+    const lineEnd = text.slice(0, limit + 1).lastIndexOf("\n");
+    const complete = lineEnd > 0 ? text.slice(0, lineEnd).trimEnd() : "";
+    if (complete) {
+        return complete;
+    }
+    const space = text.slice(0, limit).lastIndexOf(" ");
+    const end = space > limit / 2 ? space : limit - 1;
+    return `${text.slice(0, end).trimEnd()}\u2026`;
+}
+
 // Strips GitHub's auto-generated release-notes markdown noise (headings,
 // "Full Changelog" links, PR author attributions) down to plain text.
 function cleanReleaseBody(body) {
@@ -372,7 +392,7 @@ async function generateVersionInfo() {
 
             parts.push("        <adminMessage></adminMessage>");
             parts.push(
-                `        <majorChanges>${escapeXml(latestIssues.added.slice(0, 300))}</majorChanges>`
+                `        <majorChanges>${escapeXml(shortenChanges(latestIssues.added, 300))}</majorChanges>`
             );
 
             // The release page is deliberately platform-neutral. The application
@@ -447,3 +467,4 @@ async function generateVersionInfo() {
 module.exports = generateVersionInfo;
 module.exports.classifyAsset = classifyAsset;
 module.exports.buildUpdatePackages = buildUpdatePackages;
+module.exports.shortenChanges = shortenChanges;
