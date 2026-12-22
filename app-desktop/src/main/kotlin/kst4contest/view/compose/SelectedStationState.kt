@@ -129,11 +129,20 @@ class SelectedStationState @JvmOverloads constructor(
 
     /** Needs a rotator to drive and a finite heading to the selected station. */
     val canTurnAntenna: Boolean
-        get() = turnAntennaTo != null && selected?.getQTFdirection()?.isFinite() == true
+        get() = selected?.let(::canTurnAntennaTo) ?: false
 
     /** Turns the antenna to the selected station's heading; does nothing when it cannot. */
     fun turnAntenna() {
-        val heading = selected?.getQTFdirection() ?: return
+        selected?.let(::turnAntennaTo)
+    }
+
+    /** The same check for a station that need not be the selected one (context menu). */
+    fun canTurnAntennaTo(member: ChatMember): Boolean =
+        turnAntennaTo != null && member.getQTFdirection()?.isFinite() == true
+
+    /** Turns the antenna to [member]; does nothing when it cannot. */
+    fun turnAntennaTo(member: ChatMember) {
+        val heading = member.getQTFdirection() ?: return
         if (heading.isFinite()) turnAntennaTo?.invoke(heading)
     }
 
@@ -143,11 +152,20 @@ class SelectedStationState @JvmOverloads constructor(
 
     /** Needs the button to be offered and a finite heading to the selected station. */
     val canTurnSecondAntenna: Boolean
-        get() = showsSecondAntenna && selected?.getQTFdirection()?.isFinite() == true
+        get() = selected?.let(::canTurnSecondAntennaTo) ?: false
 
     /** Turns antenna 2 to the selected station's heading; does nothing when it cannot. */
     fun turnSecondAntenna() {
-        val heading = selected?.getQTFdirection() ?: return
+        selected?.let(::turnSecondAntennaTo)
+    }
+
+    /** The same check for a station that need not be the selected one (context menu). */
+    fun canTurnSecondAntennaTo(member: ChatMember): Boolean =
+        showsSecondAntenna && member.getQTFdirection()?.isFinite() == true
+
+    /** Turns antenna 2 to [member]; does nothing when it cannot. */
+    fun turnSecondAntennaTo(member: ChatMember) {
+        val heading = member.getQTFdirection() ?: return
         if (heading.isFinite() && showsSecondAntenna) turnSecondAntennaTo?.invoke(heading)
     }
 

@@ -32,6 +32,8 @@ KST4Contest can send that direction directly to PSTRotator.
 
 Press **Turn ant1 to …** in the Further Info section of the selected station.
 
+The same entry is available in the context menu of a station, both in the user list and on the station map. With SO2R and a second rotator, the menu also offers **Turn ant2 to …**. The entries are disabled while no direction to the station is known.
+
 KST4Contest:
 
 1. calculates the azimuth from both station locators;

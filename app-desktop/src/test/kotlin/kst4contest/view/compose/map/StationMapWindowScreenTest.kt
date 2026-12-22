@@ -1,5 +1,6 @@
 ﻿package kst4contest.view.compose.map
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsOff
@@ -167,6 +168,9 @@ class StationMapWindowScreenTest {
             selectedStation = SelectedStationState(
                 propagateNotQrv = {},
                 createSked = { _, _, _, _ -> false },
+                turnAntennaTo = { headings += it },
+                turnSecondAntennaTo = { headings2 += it },
+                secondAntennaOffered = { secondAntennaOffered },
                 stationSelection = stationSelection,
             ),
             topPriority = TopPriorityState(topStations = { emptyList() }, onSelect = {}),
@@ -182,6 +186,11 @@ class StationMapWindowScreenTest {
             rightSplitter = SplitterState(MainWindowState.RIGHT_PANE_COUNT, doubleArrayOf(0.4, 0.6)) {},
         )
     }
+
+    /** What the context menu sent to rotator 1 and 2 (#181). */
+    private val headings = mutableListOf<Double>()
+    private val headings2 = mutableListOf<Double>()
+    private var secondAntennaOffered = false
 
     private fun prefs(pathAnalysisVisible: Boolean = false) = preferences().apply {
         stn_loginLocatorMainCat = ownLocator
@@ -325,6 +334,57 @@ class StationMapWindowScreenTest {
         assertSame(member, state.stations.selectedRow)
         assertEquals(StationSelectionSource.MAP_CONTEXT_MENU, state.stationSelection.lastSource)
         assertTrue(state.stations.scrollRequestRevision > scrollRevision)
+    }
+
+    @Test
+    fun theContextMenuTurnsTheAntennaToTheMarkersStation() = runComposeUiTest {
+        val state = windowState(prefs())
+        val member = station("DL1ABC", 2).apply { setQTFdirection(145.7) }
+        show(state, listOf(member), mapLookingAt("JO50JP", zoom = 12f))
+
+        onNodeWithTag(StationMapWindow.MAP_CANVAS_TAG).performMouseInput {
+            click(button = MouseButton.Secondary)
+        }
+        waitForIdle()
+
+        onNodeWithText("Turn ant2 to DL1ABC").assertDoesNotExist()
+        onNodeWithText("Turn ant1 to DL1ABC").performClick()
+        waitForIdle()
+
+        assertEquals(listOf(145.7), headings)
+        onNodeWithTag(STATION_CONTEXT_MENU_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theContextMenuOffersAntennaTwoOnlyWithSo2r() = runComposeUiTest {
+        secondAntennaOffered = true
+        val state = windowState(prefs())
+        val member = station("DL1ABC", 2).apply { setQTFdirection(145.7) }
+        show(state, listOf(member), mapLookingAt("JO50JP", zoom = 12f))
+
+        onNodeWithTag(StationMapWindow.MAP_CANVAS_TAG).performMouseInput {
+            click(button = MouseButton.Secondary)
+        }
+        waitForIdle()
+        onNodeWithText("Turn ant2 to DL1ABC").performClick()
+        waitForIdle()
+
+        assertEquals(emptyList<Double>(), headings)
+        assertEquals(listOf(145.7), headings2)
+    }
+
+    @Test
+    fun theTurnEntryIsDisabledWithoutAHeading() = runComposeUiTest {
+        val state = windowState(prefs())
+        val member = station("DL1ABC", 2).apply { setQTFdirection(Double.NaN) }
+        show(state, listOf(member), mapLookingAt("JO50JP", zoom = 12f))
+
+        onNodeWithTag(StationMapWindow.MAP_CANVAS_TAG).performMouseInput {
+            click(button = MouseButton.Secondary)
+        }
+        waitForIdle()
+
+        onNodeWithText("Turn ant1 to DL1ABC").assertIsNotEnabled()
     }
 
     @Test

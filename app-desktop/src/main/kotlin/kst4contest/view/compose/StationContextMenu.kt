@@ -110,6 +110,24 @@ fun StationContextOverlays(
                                         menuState.close()
                                     }
                                     ContextSeparator()
+                                    ContextItem(
+                                        strings.selectedTurnAntenna(target.callSignRaw.orEmpty()),
+                                        enabled = mainWindowState.selectedStation.canTurnAntennaTo(target),
+                                    ) {
+                                        mainWindowState.selectedStation.turnAntennaTo(target)
+                                        menuState.close()
+                                    }
+                                    if (mainWindowState.selectedStation.showsSecondAntenna) {
+                                        ContextItem(
+                                            strings.selectedTurnAntenna2(target.callSignRaw.orEmpty()),
+                                            enabled = mainWindowState.selectedStation
+                                                .canTurnSecondAntennaTo(target),
+                                        ) {
+                                            mainWindowState.selectedStation.turnSecondAntennaTo(target)
+                                            menuState.close()
+                                        }
+                                    }
+                                    ContextSeparator()
                                     ContextSubmenu(strings.contextTagNotQrv) {
                                         page = StationContextPage.NOT_QRV
                                     }
