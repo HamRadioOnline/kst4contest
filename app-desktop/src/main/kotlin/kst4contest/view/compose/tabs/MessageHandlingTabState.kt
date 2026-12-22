@@ -43,6 +43,11 @@ class MessageHandlingTabState(
         { prefs.isMessageHandling_autoAnswerToQRGRequestEnabled() },
     ) { prefs.setMessageHandling_autoAnswerToQRGRequestEnabled(it) }
 
+    /** Text of the QRG reply, with the message variables plus REPLYQRG and REPLYQTF. */
+    var qrgAnswerText: String by draft.setting(
+        { prefs.getMessageHandling_qrgAnswerText() },
+    ) { prefs.setMessageHandling_qrgAnswerText(it) }
+
     /**
      * Records the whole session to file. Beyond the preference it opens or closes the
      * error-log handler and the history recorder, which only the application can sequence;

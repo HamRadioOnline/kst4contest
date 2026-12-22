@@ -118,7 +118,7 @@ class MessageBusManagementThreadAutoAnswerDecisionTest {
         assertEquals(
                 "/CQ DL1ABC " + MARKER + " QRG is: 144.300 *a*",
                 MessageBusManagementThread.buildAutoAnswerMessageText(
-                        "DL1ABC", VUHF, true, " 144.300 ", false, null));
+                        "DL1ABC", VUHF, true, " QRG is: 144.300 ", false, null));
     }
 
     @Test
@@ -126,7 +126,7 @@ class MessageBusManagementThreadAutoAnswerDecisionTest {
         assertEquals(
                 "/CQ DL1ABC " + MARKER + " QRG is: 144.300 *a*",
                 MessageBusManagementThread.buildAutoAnswerMessageText(
-                        "DL1ABC", VUHF, true, "144.300", true, "not qrv"));
+                        "DL1ABC", VUHF, true, "QRG is: 144.300", true, "not qrv"));
     }
 
     @Test
@@ -161,9 +161,9 @@ class MessageBusManagementThreadAutoAnswerDecisionTest {
     @Test
     void missingSenderCallSignYieldsNoReply() {
         assertNull(MessageBusManagementThread.buildAutoAnswerMessageText(
-                null, VUHF, true, "144.300", true, "not qrv"));
+                null, VUHF, true, "QRG is: 144.300", true, "not qrv"));
         assertNull(MessageBusManagementThread.buildAutoAnswerMessageText(
-                "  ", VUHF, true, "144.300", true, "not qrv"));
+                "  ", VUHF, true, "QRG is: 144.300", true, "not qrv"));
     }
 
     @Test
@@ -171,14 +171,14 @@ class MessageBusManagementThreadAutoAnswerDecisionTest {
         assertEquals(
                 "/CQ dl1abc " + MARKER + " QRG is: 144.300 *a*",
                 MessageBusManagementThread.buildAutoAnswerMessageText(
-                        " dl1abc ", VUHF, true, "144.300", false, null));
+                        " dl1abc ", VUHF, true, "QRG is: 144.300", false, null));
     }
 
     @Test
     void replyContainingTheFieldSeparatorIsRejected() {
         // On4KstProtocol.messageText refuses '|'; the reply is dropped, not repaired.
         assertNull(MessageBusManagementThread.buildAutoAnswerMessageText(
-                "DL1ABC", VUHF, true, "144.300|432.200", false, null));
+                "DL1ABC", VUHF, true, "QRG is: 144.300|432.200", false, null));
         assertNull(MessageBusManagementThread.buildAutoAnswerMessageText(
                 "DL1ABC", VUHF, false, null, true, "not qrv | back later"));
     }

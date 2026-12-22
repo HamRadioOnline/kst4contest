@@ -396,6 +396,8 @@ public class ChatPreferences {
 	boolean messageHandling_autoAnswerEnabledSecondCat = false;
 
 	boolean messageHandling_autoAnswerToQRGRequestEnabled;
+	/** Text of the QRG reply; the variables are described in QrgAnswerTemplate. */
+	String messageHandling_qrgAnswerText = "QRG is: REPLYQRG REPLYQTF";
 	private volatile boolean messageHandling_debugModeToFileEnabled = true;
 
 	/*********************************************************************************
@@ -971,6 +973,14 @@ public class ChatPreferences {
 
 	public void setMessageHandling_autoAnswerToQRGRequestEnabled(boolean messageHandling_autoAnswerToQRGRequestEnabled) {
 		this.messageHandling_autoAnswerToQRGRequestEnabled = messageHandling_autoAnswerToQRGRequestEnabled;
+	}
+
+	public String getMessageHandling_qrgAnswerText() {
+		return messageHandling_qrgAnswerText;
+	}
+
+	public void setMessageHandling_qrgAnswerText(String messageHandling_qrgAnswerText) {
+		this.messageHandling_qrgAnswerText = messageHandling_qrgAnswerText;
 	}
 
 	public String getMessageHandling_autoAnswerTextMainCat() {
@@ -2323,6 +2333,10 @@ public class ChatPreferences {
 			autoAnswerToQrgRequestEnabled.setTextContent(isMessageHandling_autoAnswerToQRGRequestEnabled()+"");
 			messageHandling.appendChild(autoAnswerToQrgRequestEnabled);
 
+			Element qrgAnswerText = doc.createElement("qrgAnswerText");
+			qrgAnswerText.setTextContent(this.getMessageHandling_qrgAnswerText());
+			messageHandling.appendChild(qrgAnswerText);
+
 			Element debugModeToFileEnabled = doc.createElement(
 					"messageHandling_debugModeToFileEnabled");
 			debugModeToFileEnabled.setTextContent(
@@ -3293,6 +3307,10 @@ public class ChatPreferences {
 						"messageHandling_autoAnswerToQRGRequestEnabled",
 						"autoAnswerToQrgRequestEnabled",
 						"autoAnswerToQRGRequestEnabled");
+				messageHandling_qrgAnswerText = getText(
+						messageHandlingEl,
+						messageHandling_qrgAnswerText,
+						"qrgAnswerText");
 
 				messageHandling_autoAnswerTextSecondCat = getText(
 						messageHandlingEl,

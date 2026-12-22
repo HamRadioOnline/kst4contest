@@ -47,8 +47,19 @@ pse qrg
 and answers with the QRG belonging to the chat category in which the request was received:
 
 ```text
-[KST4C Automsg] QRG is: 144.300.00 *a*
+[KST4C Automsg] QRG is: 144.300.00 QTF 135 *a*
 ```
+
+The heading tells the caller whether the antenna points in a useful direction at all. It is included only while a rotator reports its position; without one, the reply contains the QRG alone.
+
+The text can be changed under **QRG answer text**. The default is `QRG is: REPLYQRG REPLYQTF`:
+
+| Variable | Replacement |
+|---|---|
+| `REPLYQRG` | QRG of the chat category in which the request was received |
+| `REPLYQTF` | `QTF` and the reported antenna heading; left out while no rotator reports one |
+
+The [global variables](/features/macros/) such as `MYQRG`, `MYLOCATOR` and `MYQTF` are available as well. `MYQTF` also returns the configured default heading when no rotator is connected. With SO2R, the second category uses the heading of rotator 2.
 
 When both functions are enabled, a recognised QRG request receives the QRG reply only. It does not additionally trigger the general answer.
 

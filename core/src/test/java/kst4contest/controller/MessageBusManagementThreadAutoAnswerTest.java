@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
+import java.util.OptionalDouble;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -200,6 +201,21 @@ class MessageBusManagementThreadAutoAnswerTest {
                 chatFrame(2, REMOTE_CALL, "ur qrg?", MY_CALL));
 
         assertTrue(txBus.isEmpty());
+    }
+
+    @Test
+    @Timeout(10)
+    void theConfiguredTextAndTheReportedHeadingAreSent() throws InterruptedException {
+        prefs.setMessageHandling_qrgAnswerText("pse call REPLYQRG, REPLYQTF");
+        when(controller.reportedHeadingFor(any())).thenReturn(OptionalDouble.of(135.0));
+
+        runThrough(
+                chatFrame(2, REMOTE_CALL, "ur qrg?", MY_CALL));
+
+        assertEquals(
+                "/CQ " + REMOTE_CALL + " " + ApplicationConstants.AUTOANSWER_PREFIX
+                        + " pse call " + FIRST_QRG + ", QTF 135 *a*",
+                txBus.peek().getMessageText());
     }
 
     @Test

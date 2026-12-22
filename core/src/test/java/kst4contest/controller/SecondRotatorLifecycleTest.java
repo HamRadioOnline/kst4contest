@@ -1,5 +1,6 @@
 package kst4contest.controller;
 
+import kst4contest.model.ChatCategory;
 import kst4contest.model.ChatPreferences;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,6 +27,26 @@ class SecondRotatorLifecycleTest {
 
         prefs.setStn_pstRotator2Enabled(false);
         assertFalse(ChatController.secondRotatorWanted(prefs));
+    }
+
+    /** The second category must never announce the heading of rotator 1's antenna (#167). */
+    @Test
+    void withSo2rTheSecondCategoryUsesTheHeadingOfRotatorTwo() {
+        ChatController controller = new ChatController();
+        ChatPreferences prefs = new ChatPreferences(directory.resolve("heading.xml"));
+        controller.setChatPreferences(prefs);
+        ChatCategory second = new ChatCategory(ChatCategory.MICROWAVE);
+        controller.setChatCategorySecondChat(second);
+
+        prefs.setTrxSynch_so2rEnabled(true);
+        assertTrue(controller.reportedHeadingFor(second).isEmpty());
+
+        controller.secondRotator().onAzimuthUpdate(90.0);
+        assertEquals(90.0, controller.reportedHeadingFor(second).orElseThrow());
+        assertTrue(controller.reportedHeadingFor(new ChatCategory(ChatCategory.VUHF)).isEmpty());
+
+        prefs.setTrxSynch_so2rEnabled(false);
+        assertTrue(controller.reportedHeadingFor(second).isEmpty(), "without SO2R only rotator 1 counts");
     }
 
     @Test

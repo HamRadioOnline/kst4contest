@@ -30,6 +30,11 @@ fun MessageHandlingTab(state: MessageHandlingTabState) {
                 strings.messageHandlingQrgAnswerEnabled,
                 state.autoAnswerToQRGRequestEnabled,
             ) { state.autoAnswerToQRGRequestEnabled = it }
+            Form.text(strings.messageHandlingQrgAnswerText, state.qrgAnswerText) { state.qrgAnswerText = it }
+            Text(
+                strings.messageHandlingQrgAnswerHint,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         Form.section(strings.messageHandlingDiagnosticsSection) {

@@ -77,6 +77,9 @@ class MessagingTabsScreenTest {
         assertEquals("qrv 432.200", prefs.messageHandling_autoAnswerTextMainCat)
         assertEquals("qrv 432.200", prefs.messageHandling_autoAnswerTextSecondCat)
 
+        type("QRG answer text", "REPLYQRG REPLYQTF")
+        assertEquals("REPLYQRG REPLYQTF", prefs.messageHandling_qrgAnswerText)
+
         // The c8ce0e98 control: it writes the preference and asks the application to act.
         toggle("Record the whole session to file")
         assertTrue(prefs.isMessageHandling_debugModeToFileEnabled)

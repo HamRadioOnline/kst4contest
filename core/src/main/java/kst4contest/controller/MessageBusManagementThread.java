@@ -821,12 +821,17 @@ public class MessageBusManagementThread extends Thread {
 									? newMessageArrived.getChatCategory()
 									: incomingSender.getChatCategory(),
 							qrgRequested,
-							selectAutoAnswerQrg(
-									newMessageArrived.getChatCategory(),
-									this.client.getChatCategorySecondChat(),
-									prefs.getMYQRGFirstCat().get(),
-									prefs.getMYQRGSecondCat().get()
-							),
+							qrgRequested ? QrgAnswerTemplate.resolve(
+									prefs.getMessageHandling_qrgAnswerText(),
+									selectAutoAnswerQrg(
+											newMessageArrived.getChatCategory(),
+											this.client.getChatCategorySecondChat(),
+											prefs.getMYQRGFirstCat().get(),
+											prefs.getMYQRGSecondCat().get()
+									),
+									this.client.reportedHeadingFor(newMessageArrived.getChatCategory()),
+									prefs
+							) : null,
 							prefs.isMsgHandling_autoAnswerEnabled(),
 							prefs.getMessageHandling_autoAnswerTextMainCat()
 					);
@@ -2009,8 +2014,8 @@ public class MessageBusManagementThread extends Thread {
 	 * @param senderCallSign callsign of the station that sent the private message
 	 * @param category chat category of the incoming message, used for diagnostics only
 	 * @param qrgRequested whether the message contains a recognised QRG request
-	 * @param categoryQrg the QRG configured for that category, see
-	 *                    {@link #selectAutoAnswerQrg(ChatCategory, ChatCategory, String, String)}
+	 * @param qrgAnswerText the resolved QRG reply, {@code null} when it cannot be given, see
+	 *                      {@link QrgAnswerTemplate}
 	 * @param genericEnabled whether the general automatic reply is enabled
 	 * @param genericAnswerText the configured general reply text
 	 * @return validated message text or {@code null} when no reply may be sent
@@ -2019,7 +2024,7 @@ public class MessageBusManagementThread extends Thread {
 			String senderCallSign,
 			ChatCategory category,
 			boolean qrgRequested,
-			String categoryQrg,
+			String qrgAnswerText,
 			boolean genericEnabled,
 			String genericAnswerText
 	) {
@@ -2034,11 +2039,11 @@ public class MessageBusManagementThread extends Thread {
 		String payload;
 
 		if (qrgRequested) {
-			if (categoryQrg == null || categoryQrg.isBlank()) {
+			if (qrgAnswerText == null || qrgAnswerText.isBlank()) {
 				LOGGER.warning(
 						"KST4Contest QRG auto-answer skipped for "
 								+ senderCallSign
-								+ ": no QRG is available for chat category "
+								+ ": no reply text or no QRG is available for chat category "
 								+ senderCallSign.toUpperCase()
 								+ "|"
 								+ (category == null ? 0 : category.getCategoryNumber())
@@ -2047,7 +2052,7 @@ public class MessageBusManagementThread extends Thread {
 				return null;
 			}
 
-			payload = "QRG is: " + categoryQrg.trim();
+			payload = qrgAnswerText.trim();
 
 		} else if (genericEnabled) {
 			if (genericAnswerText == null || genericAnswerText.isBlank()) {

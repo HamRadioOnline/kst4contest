@@ -347,6 +347,20 @@ public class ChatController implements ThreadStatusCallback {
 		return rotator2;
 	}
 
+	/**
+	 * The heading reported by the rotator that belongs to a chat category, empty while none
+	 * reports. With SO2R the second category belongs to radio 2 and never falls back to
+	 * rotator 1, whose antenna is a different one.
+	 */
+	OptionalDouble reportedHeadingFor(ChatCategory category) {
+		boolean secondRadio = chatPreferences.isTrxSynch_so2rEnabled()
+				&& category != null
+				&& chatCategorySecondChat != null
+				&& category.getCategoryNumber() == chatCategorySecondChat.getCategoryNumber();
+		double heading = (secondRadio ? rotator2 : rotator1).lastReportedAzimuth();
+		return Double.isFinite(heading) ? OptionalDouble.of(heading) : OptionalDouble.empty();
+	}
+
 	static boolean secondRotatorWanted(ChatPreferences prefs) {
 		return prefs.isTrxSynch_so2rEnabled() && prefs.isStn_pstRotator2Enabled();
 	}
