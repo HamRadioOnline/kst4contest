@@ -14,6 +14,24 @@ class ChatPreferencesSo2rPersistenceTest {
 
     @TempDir
     Path directory;
+    @Test
+    void spidRetryIsOptInPerRotorAndProfile() {
+        for (boolean first : new boolean[] { true, false }) {
+            Path file = directory.resolve("profile-" + first + ".xml");
+            ChatPreferences written = new ChatPreferences(file);
+            assertFalse(written.isStn_pstRotatorSpidRetryEnabled());
+            assertFalse(written.isStn_pstRotator2SpidRetryEnabled());
+            written.setStn_pstRotatorSpidRetryEnabled(first);
+            written.setStn_pstRotator2SpidRetryEnabled(!first);
+            assertTrue(written.writePreferencesToXmlFile());
+
+            ChatPreferences restored = new ChatPreferences(file);
+            assertTrue(restored.readPreferencesFromXmlFile());
+            assertEquals(first, restored.isStn_pstRotatorSpidRetryEnabled());
+            assertEquals(!first, restored.isStn_pstRotator2SpidRetryEnabled());
+        }
+    }
+
 
     @Test
     void so2rSettingsSurviveAFullRoundTrip() {
@@ -54,6 +72,8 @@ class ChatPreferencesSo2rPersistenceTest {
         assertFalse(restored.isTrxSynch_so2rEnabled());
         assertEquals("", restored.getLogsynch_wintestNetworkStationNameOfWintestClient2());
         assertFalse(restored.isStn_pstRotator2Enabled());
+        assertFalse(restored.isStn_pstRotatorSpidRetryEnabled());
+        assertFalse(restored.isStn_pstRotator2SpidRetryEnabled());
         assertEquals("127.0.0.1", restored.getStn_pstRotator2Host());
         assertEquals(12010, restored.getStn_pstRotator2Port());
         assertTrue(Double.isNaN(restored.getActualQTF2().get()));

@@ -121,6 +121,11 @@ fun StationTab(state: StationTabState, onRefused: (String) -> Unit = {}) {
             Form.check(strings.stationRotatorEnabled, state.stn_pstRotatorEnabled) { state.stn_pstRotatorEnabled = it }
             Form.text(strings.stationRotatorHost, state.stn_pstRotatorHost) { state.stn_pstRotatorHost = it }
             Form.int(strings.stationRotatorPort, state.stn_pstRotatorPort) { state.stn_pstRotatorPort = it }
+            TooltipArea(tooltip = { TooltipCard(strings.stationSpidRetryHint) }) {
+                Form.check(strings.stationSpidRetry, state.stn_pstRotatorSpidRetryEnabled) {
+                    state.stn_pstRotatorSpidRetryEnabled = it
+                }
+            }
         }
 
         /*
@@ -133,6 +138,11 @@ fun StationTab(state: StationTabState, onRefused: (String) -> Unit = {}) {
                 Form.check(strings.stationRotator2Enabled, state.stn_pstRotator2Enabled) { state.stn_pstRotator2Enabled = it }
                 Form.text(strings.stationRotator2Host, state.stn_pstRotator2Host) { state.stn_pstRotator2Host = it }
                 Form.int(strings.stationRotator2Port, state.stn_pstRotator2Port) { state.stn_pstRotator2Port = it }
+                TooltipArea(tooltip = { TooltipCard(strings.stationSpidRetryHint) }) {
+                    Form.check(strings.stationSpidRetry, state.stn_pstRotator2SpidRetryEnabled) {
+                        state.stn_pstRotator2SpidRetryEnabled = it
+                    }
+                }
             }
         }
 

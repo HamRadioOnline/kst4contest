@@ -580,7 +580,7 @@ After selecting a station, the **Further Info** section provides the **Turn ant1
 Pressing the button performs the following steps:
 
 1. KST4Contest disables PSTRotator tracking mode.
-2. The QTF of the selected station is transmitted as an integer azimuth.
+2. KST4Contest sends the selected station's QTF with one decimal place.
 3. PSTRotator controls the configured rotor.
 4. The reported position becomes the current QTF in KST4Contest.
 
@@ -588,13 +588,13 @@ The button remains visible while PSTRotator integration is disabled. In that cas
 
 ### Position feedback and SPID compatibility
 
-KST4Contest requests the current azimuth every two seconds. Position reports update the local QTF field and every function which depends on the antenna direction.
+By default, KST4Contest sends the target once. After each turn command it pauses azimuth and mode queries for 1.5 seconds, then resumes polling every two seconds. Incoming position reports continue to update the QTF during the pause.
 
-Some SPID configurations occasionally ignore the first direction command. KST4Contest therefore checks two seconds later whether PSTRotator reported movement or reached the requested target.
+Some older SPID controllers occasionally ignore the first command. Select **Enable SPID compatibility workaround (legacy controllers)** in the **Station** tab only for the affected rotator. The option is off by default, including in existing profiles.
 
-If the position remained unchanged and the target was not reached, KST4Contest sends one compatibility sequence through `0°` followed by the actual target value.
+After five seconds KST4Contest checks whether the position before the command and two recent reports spaced apart still show the same heading. If the target remains unreached, KST4Contest sends `0°` followed by the target once. This can briefly turn the antenna towards north. If north is the target, it sends only one additional `0°` command.
 
-This check runs in the background. The user interface remains responsive during the two-second interval. A new direction command replaces the pending check belonging to the previous command.
+Missing or stale feedback prevents a retry. Reported movement, a new target or a stop cancels the pending check.
 
 ### What does the reported position confirm?
 

@@ -30,6 +30,11 @@ public class PstRotatorClient implements Runnable {
 
     // Executor für Polling (Status-Abfrage)
     private ScheduledExecutorService poller;
+    static final long POLL_GUARD_NANOS = TimeUnit.MILLISECONDS.toNanos(1500);
+    private static final long POLL_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(2);
+    private ScheduledFuture<?> pollTask;
+    private long pollGeneration;
+    private long pollAllowedAt;
 
     /**
      * Konstruktor
@@ -71,7 +76,7 @@ public class PstRotatorClient implements Runnable {
     /**
      * Startet den Empfangs-Thread und das Polling
      */
-    public void start() {
+    public synchronized void start() {
         try {
 
             // Socket binden
@@ -89,9 +94,8 @@ public class PstRotatorClient implements Runnable {
             Thread thread = new Thread(this, "PSTRotator-Listener-" + remotePort);
             thread.start();
 
-            // 2. Polling starten (z.B. alle 2 Sekunden Status abfragen)
             poller = Executors.newSingleThreadScheduledExecutor();
-            poller.scheduleAtFixedRate(this::pollStatus, 1, 2, TimeUnit.SECONDS);
+            schedulePolling(TimeUnit.SECONDS.toNanos(1));
 
             ThreadStateMessage threadStateMessage = new ThreadStateMessage(this.ThreadNickName, running, "initialized", false);
             callBackToController.onThreadStatus(ThreadNickName,threadStateMessage);
@@ -105,8 +109,9 @@ public class PstRotatorClient implements Runnable {
     /**
      * Stopping threads and closing sockets of pstRotator communicator
      */
-    public void stop() {
+    public synchronized void stop() {
         running = false;
+        pollGeneration++;
         if (poller != null && !poller.isShutdown()) {
             poller.shutdownNow();
         }
@@ -128,6 +133,7 @@ public class PstRotatorClient implements Runnable {
                 socket.receive(packet); // Blockiert bis Daten kommen
 
                 String received = new String(packet.getData(), 0, packet.getLength(), StandardCharsets.US_ASCII).trim();
+                LOGGER.log(Level.FINE, "{0} RX {1}", new Object[] { ThreadNickName, received });
 
                 ThreadStateMessage threadStateMessage = new ThreadStateMessage(this.ThreadNickName, true, "received line\n" + received, false);
                 callBackToController.onThreadStatus(ThreadNickName,threadStateMessage);
@@ -189,6 +195,7 @@ public class PstRotatorClient implements Runnable {
             InetAddress address = InetAddress.getByName(host);
             DatagramPacket packet = new DatagramPacket(data, data.length, address, remotePort);
             socket.send(packet);
+            LOGGER.log(Level.FINE, "{0} TX {1}", new Object[] { ThreadNickName, message });
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Fehler beim Senden an PstRotator", e);
         }
@@ -200,14 +207,33 @@ public class PstRotatorClient implements Runnable {
      */
     private void sendCommand(String tag, String value) {
         String xml = String.format("<PST><%s>%s</%s></PST>", tag, value, tag);
-        System.out.println("PSTRotatorClient: sent: " +  xml);
         sendUdp(xml);
     }
 
     // Öffentliche Steuermethoden
 
-    public void setAzimuth(double degrees) {
+    public synchronized void setAzimuth(double degrees) {
         sendCommand("AZIMUTH", formatAzimuth(degrees));
+        if (running) {
+            schedulePolling(POLL_GUARD_NANOS);
+            LOGGER.log(Level.FINE, "{0} deferring position and mode queries for 1500 ms", ThreadNickName);
+        }
+    }
+
+    /** Serialize the poll pair with a turn. A cancelled task may already be waiting for this lock. */
+    private void schedulePolling(long delayNanos) {
+        if (pollTask != null) {
+            pollTask.cancel(false);
+        }
+        long generation = ++pollGeneration;
+        pollAllowedAt = System.nanoTime() + delayNanos;
+        pollTask = poller.scheduleWithFixedDelay(() -> {
+            synchronized (this) {
+                if (generation == pollGeneration) {
+                    pollStatus();
+                }
+            }
+        }, delayNanos, POLL_INTERVAL_NANOS, TimeUnit.NANOSECONDS);
     }
 
     /**
@@ -243,23 +269,12 @@ public class PstRotatorClient implements Runnable {
         sendCommand("TRACK", enable ? "1" : "0");
     }
 
-    /**
-     * Method for polling rotators status via PSTRotator software. Asks only for AZ value!<br/>
-     * Scheduled in a fixed time by executor
-     */
-    public void pollStatus() {
-        // PSTRotator Dokumentation:
-        // <PST>AZ?</PST>
-        // <PST>EL?</PST>
-        // <PST>MODE?</PST>
-
-        // Man kann mehrere Befehle in einem Paket senden
-        String query = "<PST><AZ?></AZ?><EL?></EL?><MODE?></MODE?></PST>";
-        // HINWEIS: Laut Doku ist die Syntax für Abfragen etwas anders: <PST>AZ?</PST>
-        // Daher bauen wir den String manuell, da sendCommand Tags schließt.
-
+    /** Unsolicited azimuth reports remain active even while outgoing polls are paused. */
+    public synchronized void pollStatus() {
+        if (!running || System.nanoTime() - pollAllowedAt < 0) {
+            return;
+        }
         sendUdp("<PST>AZ?</PST>");
-//        sendUdp("<PST>EL?</PST>");
         sendUdp("<PST>MODE?</PST>");
     }
 }

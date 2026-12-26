@@ -100,6 +100,24 @@ class PstRotatorClientLoopbackTest {
 	}
 
 	@Test
+	void turningDefersBothQueriesButStillAcceptsIncomingReports() throws Exception {
+		// Synchronize with the previous poll before timing the next pair.
+		assertEquals(POLL_AZIMUTH, receive().text);
+		assertEquals(POLL_MODE, receive().text);
+		long sent = System.nanoTime();
+		client.setAzimuth(331);
+		Received turn = receive();
+		assertEquals("<PST><AZIMUTH>331.0</AZIMUTH></PST>", turn.text);
+		client.pollStatus();
+		reply(turn.source, "\r");
+		reply(turn.source, "AZ:149.0\r");
+		assertEquals(149.0, poll(listener.azimuths));
+		assertEquals(POLL_AZIMUTH, receive().text);
+		assertTrue(System.nanoTime() - sent >= TimeUnit.MILLISECONDS.toNanos(1500));
+		assertEquals(POLL_MODE, receive().text);
+	}
+
+	@Test
 	void controlCommandsAreSentAsPstXmlFrames() throws Exception {
 		client.setAzimuth(145.7);
 		client.setElevation(10.5);

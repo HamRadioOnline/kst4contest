@@ -936,7 +936,9 @@ The complete UDP protocol is documented in the [PSTRotatorAz User Manual](https:
 
 At program start, the current local QTF is initialised from the **QTF** default stored in the active root or operator profile. This is a start value only. It does not change the stored default during operation.
 
-KST4Contest asks PSTRotator for the current azimuth and operating mode every two seconds. The reported azimuth becomes `actualQTF`.
+KST4Contest queries the azimuth and operating mode every two seconds. After a turn command the next query runs after 1.5 seconds. Incoming reports still update `actualQTF` during that pause.
+
+**Enable SPID compatibility workaround (legacy controllers)** is stored separately for each profile and rotator. It is off by default. Use the [retry via 0°](en-Features#position-feedback-and-spid-compatibility) only for older controllers that occasionally ignore the first command.
 
 While PSTRotator integration is enabled, the QTF field in the main window is therefore read-only. It displays the most recent position reported by PSTRotator.
 

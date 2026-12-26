@@ -332,6 +332,7 @@ public class ChatController implements ThreadStatusCallback {
 			control -> startPstRotatorClient(control, chatPreferences.getStn_pstRotatorHost(),
 					chatPreferences.getStn_pstRotatorPort(), "PSTRotator"),
 			rotatorCommandScheduler,
+			() -> chatPreferences.isStn_pstRotatorSpidRetryEnabled(),
 			azimuth -> runOnUi(() -> chatPreferences.getActualQTF().set(azimuth)));
 
 	/** Rotator of radio 2; only with SO2R and its own switch. */
@@ -340,6 +341,7 @@ public class ChatController implements ThreadStatusCallback {
 			control -> startPstRotatorClient(control, chatPreferences.getStn_pstRotator2Host(),
 					chatPreferences.getStn_pstRotator2Port(), "PSTRotator2"),
 			rotatorCommandScheduler,
+			() -> chatPreferences.isStn_pstRotator2SpidRetryEnabled(),
 			azimuth -> runOnUi(() -> chatPreferences.getActualQTF2().set(azimuth)));
 
 	/** Test seam: the rotator of radio 2. */

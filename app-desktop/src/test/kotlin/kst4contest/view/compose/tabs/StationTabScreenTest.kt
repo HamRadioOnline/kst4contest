@@ -88,6 +88,19 @@ class StationTabScreenTest {
     }
 
     @Test
+    fun spidRetryRequiresExplicitOptIn() = runComposeUiTest {
+        val s = Session(preferences())
+        showTab { StationTab(s.state) }
+        val label = "Enable SPID compatibility workaround (legacy controllers)"
+        checkBeside(label).assertIsOff()
+        toggle(label)
+        assertFalse(s.prefs.isStn_pstRotatorSpidRetryEnabled())
+        runOnIdle { s.draft.apply() }
+        assertTrue(s.prefs.isStn_pstRotatorSpidRetryEnabled())
+        assertFalse(s.prefs.isStn_pstRotator2SpidRetryEnabled())
+    }
+
+    @Test
     fun qtfFilterHeadingOptionFollowsTheDraftedPrimaryRotatorState() = runComposeUiTest {
         val s = Session(preferences())
         showTab { StationTab(s.state) }
@@ -457,6 +470,9 @@ class StationTabScreenTest {
         val s = Session(preferences())
         showTab { StationTab(s.state) }
         val label = "Target station on the highest point of its locator square"
+        // The extra rotator option can move this row below the visible area.
+        onNodeWithText(label).performScrollTo()
+        waitForIdle()
 
         checkBeside(label).assertIsOn()
 
