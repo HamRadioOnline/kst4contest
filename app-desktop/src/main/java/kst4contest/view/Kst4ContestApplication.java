@@ -2728,6 +2728,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 		 * chat, which is what the JavaFX window was shown for at startup too.
 		 *
 		 ****************************************************************************/
+		chatcontroller.reconfigureLoggerUdp();
 		openSettingsWindow();
 
 		/*
@@ -4641,11 +4642,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 		}
 	}
 
-	/**
-	 * The worked-stations rows are a snapshot the tab takes from the roster itself, so
-	 * there is nothing for this class to redraw. The JavaFX table needed an explicit
-	 * refresh because a TableView does not notice that the objects inside it changed.
-	 */
+	/** The tab snapshots the roster immediately after this UI-thread callback. */
 	@Override
 	public void refreshWorkedStationsView() {
 		chatcontroller.refreshWorkedStateAndDatabaseListFromDatabase();

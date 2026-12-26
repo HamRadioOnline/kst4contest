@@ -857,6 +857,34 @@ public class DBController {
 		}
 	}
 
+	/** One bounded, ordered transaction. No UI callback runs while holding this lock. */
+	synchronized void storeLoggerBatch(java.util.List<ExternalLoggedQso> contacts) throws SQLException {
+		if (!connection.getAutoCommit()) throw new SQLException("Nested logger transaction");
+		connection.setAutoCommit(false);
+		try {
+			for (ExternalLoggedQso contact : contacts) {
+				ChatMember member = contact.toWorkedChatMember();
+				if (contact.getBand() != null && contact.getBand().getProjectBand() != null
+						&& contact.getLocator() != null) {
+					upsertWorkedGrossField(contact.getBand().getProjectBand(), contact.getLocator(),
+							member.getCallSignRaw(), contact.getSource());
+				}
+				if (!updateWkdInfoOnChatMember(member)) {
+					member.setName("unknown");
+					if (member.getQra() == null || member.getQra().isBlank()) member.setQra("unknown");
+					member.setLastActivity(new Utils4KST().time_generateActualTimeInDateFormat());
+					storeChatMember(member);
+				}
+			}
+			connection.commit();
+		} catch (SQLException | RuntimeException ex) {
+			connection.rollback();
+			throw ex;
+		} finally {
+			connection.setAutoCommit(true);
+		}
+	}
+
 	/**
 	 * Updates the worked-information of a chatmember row. The method only succeeds if
 	 * a row with the normalized raw callsign exists already.

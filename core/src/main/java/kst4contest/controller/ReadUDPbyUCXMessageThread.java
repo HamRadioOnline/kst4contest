@@ -3,14 +3,19 @@ package kst4contest.controller;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
-import kst4contest.ApplicationConstants;
 import kst4contest.model.ThreadStateMessage;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -20,33 +25,38 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import kst4contest.model.ChatMember;
-import kst4contest.model.Band;
 
-
-/**
- * This thread is responsible for reading server's input and printing it to the
- * console. It runs in an infinite loop until the client disconnects from the
- * server.
- *
- * @author www.codejava.net
- */
+/** One profile's shared logger socket, supervised independently of ON4KST. */
 public class ReadUDPbyUCXMessageThread extends Thread {
-	private BufferedReader reader;
-	/**
-	 * The listening socket. It is owned by this thread: {@link #run()} binds it
-	 * (unless a pre-bound socket was handed in) and {@link #interrupt()} closes
-	 * it, which is the only way to wake a blocking {@code receive()}.
-	 */
+	private static final Logger LOG = Logger.getLogger(ReadUDPbyUCXMessageThread.class.getName());
+	private static final int BUFFER = 1024 * 1024;
+	private static final int BATCH = 64;
+	private final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<>(8192);
+	private final ChatController client;
+	private final int udpPortNr;
+	private final ThreadStatusCallback callBackToController;
+	private final String ThreadNickName = "UDP-Log msg";
 	private volatile DatagramSocket socket;
-	private ChatController client;
-    private int udpPortNr = 12060;
-    private ThreadStatusCallback callBackToController;
-    private String ThreadNickName = "UDP-Log msg";
+	private volatile boolean stopping;
+	private volatile boolean inputClosed;
+	private volatile long received, processed, dropped, invalid, saved, failed;
+	private volatile long withLocator, withoutLocator, locatorConflicts;
+	private volatile long lastRx, lastQso, busySince;
+	private volatile int highWater;
+	private volatile int restarts;
+	private volatile boolean ready;
+	boolean ready() { return ready; }
+	private final List<ExternalLoggedQso> pending = new ArrayList<>();
+	private boolean collecting;
+	private Boolean logEnabled;
+	private Boolean radioEnabled;
 
-//	public ReadUDPbyUCXMessageThread(int localPort , ThreadStatusCallback callback) {
-//
-////        this.callBackToController = callback;
-//	}
+	/** Freeze the applied settings while a previous profile or port drains. */
+	void configure(boolean log, boolean radio) {
+		logEnabled = log;
+		radioEnabled = radio;
+	}
+
 
 	public ReadUDPbyUCXMessageThread(int localPort, ChatController client, ThreadStatusCallback callback) {
 		this.udpPortNr = localPort;
@@ -72,16 +82,45 @@ public class ReadUDPbyUCXMessageThread extends Thread {
 
 	@Override
 	public void interrupt() {
+		stopping = true;
 		super.interrupt();
+		closeSocket();
+	}
+
+	private void closeSocket() {
+		DatagramSocket current = socket;
+		if (current != null) current.close();
+	}
+
+	boolean matches(int port, boolean log, boolean radio) {
+		return isAlive() && !stopping && udpPortNr == port
+				&& Boolean.valueOf(log).equals(logEnabled) && Boolean.valueOf(radio).equals(radioEnabled);
+	}
+
+	long receivedCount() { return received; }
+	long savedCount() { return saved; }
+	long dropCount() { return dropped; }
+	int boundPort() {
+		DatagramSocket current = socket;
+		return current == null || current.isClosed() ? -1 : current.getLocalPort();
+	}
+
+	String diagnostics() {
+		return "Logger UDP port=" + udpPortNr + " bound=" + boundPort()
+				+ " received=" + received + " processed=" + processed + " queue=" + queue.size()
+				+ " peak=" + highWater + " overflow=" + dropped + " invalid=" + invalid
+				+ " saved=" + saved + " persistenceFailures=" + failed + " restarts=" + restarts
+				+ " withLocator=" + withLocator + " withoutLocator=" + withoutLocator
+				+ " locatorConflicts=" + locatorConflicts
+				+ " lastRxEpochMs=" + lastRx + " lastQsoEpochMs=" + lastQso;
+	}
+
+	private void report(String detail, boolean critical) {
 		try {
-			if (this.socket != null) {
-				System.out.println(">>>>>>>>>>>>>>ReadUdpbyUCS: closing socket");
-				terminateConnection();
-//                callBackToController.onThreadStatus("UDPReceiver", new String[]);
-			}
-		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			System.out.println("UCXUDPRDR: catched error " + e.getMessage());
+			callBackToController.onThreadStatus(ThreadNickName,
+					new ThreadStateMessage(ThreadNickName, !stopping, detail, critical));
+		} catch (RuntimeException ex) {
+			LOG.log(Level.WARNING, "Logger status callback failed", ex);
 		}
 	}
 
@@ -134,177 +173,175 @@ public class ReadUDPbyUCXMessageThread extends Thread {
 		return textContent == null ? "" : textContent.trim();
 	}
 
-	/**
-	 * Resolves the QSO locator from UCXLog contactinfo. gridsquare is preferred,
-	 * rcvnr is used as fallback for exchanges such as 001JO41HK.
-	 *
-	 * @param element contactinfo XML element
-	 * @return normalized six-character locator or null
-	 */
-	private String helper_resolveLocatorFromContactInfo(Element element) {
-		String gridSquare = WorkedGrossFieldCache.extractLocator6(helper_getOptionalElementText(element, "gridsquare"));
-		if (gridSquare != null) {
-			return gridSquare;
+	@Override
+	public void run() {
+		setName("Logger UDP supervisor");
+		Thread receiver = null;
+		Thread processor = null;
+		int tick = 0;
+		try {
+			while (!stopping) {
+				if (processor == null || !processor.isAlive()) {
+					processor = launch("Logger XML processor", this::consume, processor != null);
+				}
+				if (receiver == null || !receiver.isAlive()) {
+					receiver = launch("Logger UDP receiver", this::receive, receiver != null);
+				}
+				Thread.sleep(1000);
+				if (++tick % 10 == 0) {
+					long start = busySince;
+					if (start != 0 && System.nanoTime() - start > TimeUnit.SECONDS.toNanos(10)) {
+						LOG.warning("Logger processing stalled: " + diagnostics());
+					} else if (LOG.isLoggable(Level.FINE)) {
+						LOG.fine(diagnostics());
+					}
+				}
+			}
+		} catch (InterruptedException stopped) {
+			// Only the supervisor is interrupted. Never interrupt a SQLite write.
+		} finally {
+			stopping = true;
+			closeSocket();
+			awaitEnd(receiver);
+			inputClosed = true;
+			awaitEnd(processor);
+			if (!queue.isEmpty()) consume();
+			LOG.info(diagnostics());
+			report("terminated", false);
 		}
-
-		return WorkedGrossFieldCache.extractLocator6(helper_getOptionalElementText(element, "rcvnr"));
 	}
 
-	public void run() {
-
-        System.out.println("ReadUDPByUCXLogThread: started Thread for UCXLog getUDP");
-		Thread.currentThread().setName("ReadUDPByUCXLogThread");
-
-
-        ThreadStateMessage threadStateMessage = new ThreadStateMessage(this.ThreadNickName, true, "initialized", false);
-        callBackToController.onThreadStatus(ThreadNickName,threadStateMessage);
-
-        boolean running;
-		byte[] buf = new byte[1777];
-		DatagramPacket packet = new DatagramPacket(buf, buf.length);
-
-		try {
-//			socket = new DatagramSocket(12060);
-			if (socket == null) {
-				socket = new DatagramSocket(udpPortNr);
-			}
-			socket.setSoTimeout(2000); //TODO try for end properly
+	private Thread launch(String name, Runnable task, boolean retry) {
+		if (retry) {
+			restarts++;
+			LOG.warning("Restarting " + name + " on port " + udpPortNr);
 		}
+		Thread thread = new Thread(task, name);
+		thread.setDaemon(true);
+		thread.start();
+		return thread;
+	}
 
-		catch (SocketException e) {
-			//this will catch the repeating Sockettimeoutexception...nothing to do
-//			e.printStackTrace();
-		}
-
-		/*
-		 * interrupt() sets the flag and closes the socket; the closed socket makes
-		 * the blocking receive() throw, and the flag ends the loop.
-		 */
-		while (!isInterrupted()) {
-
-			boolean timeOutIndicator = false;
-
-//			packet = new DatagramPacket(buf, buf.length); //TODO: Changed that due to memory leak, check if all works (seems like that)
-//    		 DatagramPacket packet  = new DatagramPacket(SRPDefinitions.BYTE_BUFFER_MAX_LENGTH); //TODO: Changed that due to memory leak, check if all works (seems like that)
+	static void awaitEnd(Thread thread) {
+		boolean interrupted = false;
+		while (thread != null && thread.isAlive()) {
 			try {
-				/*
-				 * A DatagramPacket remembers the length of the last datagram it
-				 * received; without this reset a long packet after a short one is
-				 * truncated to the short one's length (#115).
-				 */
-				packet.setLength(packet.getData().length);
-				socket.receive(packet);
-
-			} catch (SocketTimeoutException e2) {
-
-				timeOutIndicator = true;
-				// this will catch the repeating Sockettimeoutexception...nothing to do
-//				e2.printStackTrace();
+				thread.join();
+			} catch (InterruptedException ex) {
+				interrupted = true;
 			}
-			catch (IOException e) {
-				if (isInterrupted() || socket == null || socket.isClosed()) {
-					break;
-				}
-				// TODO Auto-generated catch block
-				e.printStackTrace();
-			} catch (NullPointerException nE) {
-				// TODO Auto-generated catch block
-				nE.printStackTrace();
-				System.out.println("ReadUdpByUCXTH: Socket not ready");
-
-				try {
-					socket = new DatagramSocket(client.getChatPreferences().getLogsynch_ucxUDPWkdCallListenerPort());
-					socket.setSoTimeout(2000);
-				} catch (SocketException e) {
-					System.out.println("[ReadUDPByUCSMsgTH, Error]: socket in use or something:");
-					e.printStackTrace();
-
-					try {
-						socket = new DatagramSocket(null);
-						socket.setReuseAddress(true);
-						socket.bind(new InetSocketAddress(client.getChatPreferences().getLogsynch_ucxUDPWkdCallListenerPort()));
-						packet.setLength(packet.getData().length);
-						socket.setSoTimeout(3000);
-						socket.receive(packet);
-					} catch (Exception ex) {
-						System.out.println("ReadUDPByUCXMsgTh: Could not solve that. Program Restart needed.");
-						throw new RuntimeException(ex);
-					}
-
-				}
-
-			}
-
-			InetAddress address = packet.getAddress();
-			int port = packet.getPort();
-//			packet = new DatagramPacket(buf, buf.length, address, port);
-			String received = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8);
-			received = received.trim();
-
-
-//			System.out.println("<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<recv " + received);
-
-			if (received.contains(ApplicationConstants.DISCONNECT_RDR_POISONPILL)) {
-				System.out.println("ReadUdpByUCX, Info: got poison, now dieing....");
-				socket.close();
-				timeOutIndicator = true;
-
-//                threadStatusMessage = new String[2];
-//                threadStatusMessage[0] = "stopped";
-//                threadStatusMessage[1] = "by poisonpill message (disconnect on purpose)";
-                threadStateMessage = new ThreadStateMessage(this.ThreadNickName, false, "stopped by Poisonpill", false);
-                callBackToController.onThreadStatus(ThreadNickName,threadStateMessage);
-				break;
-			}
-
-			if (this.client.isDisconnectionPerformedByUser()) {
-				break;//TODO: what if it´s not the finally closage but a band channel change?
-			}
-
-			if (!timeOutIndicator) {
-				/*
-				 * Safety net: one malformed or unexpected packet must not end the
-				 * listener. The packet is dropped and the loop keeps receiving.
-				 */
-				try {
-					processUCXUDPMessage(received);
-				} catch (RuntimeException exception) {
-					System.out.println("[ReadUDPFromUCX, warning]: packet dropped after unexpected error: "
-							+ exception);
-					exception.printStackTrace();
-					ThreadStateMessage droppedPacketMessage = new ThreadStateMessage(this.ThreadNickName, true,
-							"packet dropped after error: " + exception, false);
-					try {
-						callBackToController.onThreadStatus(ThreadNickName, droppedPacketMessage);
-					} catch (RuntimeException callbackException) {
-						// A failing status callback must not end the listener either.
-						System.out.println("[ReadUDPFromUCX, warning]: status callback failed: "
-								+ callbackException);
-					}
-				}
-			} else {
-				//dont process the empty message
-			}
-
-			buf = new byte[1777]; // reset buffer for future smaller packets
-
 		}
+		if (interrupted) Thread.currentThread().interrupt();
+	}
 
-		// Covers an interrupt() that arrived before the socket was bound.
-		DatagramSocket listeningSocket = socket;
-		if (listeningSocket != null && !listeningSocket.isClosed()) {
-			listeningSocket.close();
+	private void receive() {
+		try (DatagramSocket input = socket == null ? new DatagramSocket(null) : socket) {
+			socket = input;
+			if (stopping) return;
+			input.setReceiveBufferSize(Math.max(BUFFER, input.getReceiveBufferSize()));
+			if (!input.isBound()) input.bind(new InetSocketAddress(udpPortNr));
+			int actual = input.getReceiveBufferSize();
+			ready = true;
+			LOG.log(actual < BUFFER ? Level.WARNING : Level.INFO,
+					"Logger UDP port={0} SO_RCVBUF={1}", new Object[]{input.getLocalPort(), actual});
+			report("Listening on UDP " + input.getLocalPort(), false);
+			byte[] bytes = new byte[65535];
+			DatagramPacket packet = new DatagramPacket(bytes, bytes.length);
+			while (!stopping) {
+				packet.setLength(bytes.length);
+				input.receive(packet);
+				lastRx = System.currentTimeMillis();
+				received++;
+				if (!queue.offer(Arrays.copyOf(bytes, packet.getLength()))) {
+					dropped++;
+					if ((dropped & (dropped - 1)) == 0) LOG.warning(diagnostics());
+				} else {
+					highWater = Math.max(highWater, queue.size());
+				}
+			}
+		} catch (IOException | RuntimeException ex) {
+			if (!stopping) {
+				LOG.log(Level.WARNING, "Logger UDP unavailable on port " + udpPortNr, ex);
+				report("UDP unavailable on port " + udpPortNr + ", retrying", true);
+			}
+		} finally {
+			ready = false;
+			socket = null;
 		}
+	}
 
+	private void consume() {
+		while (!inputClosed || !queue.isEmpty()) {
+			try {
+				byte[] data = queue.poll(100, TimeUnit.MILLISECONDS);
+				if (data == null) continue;
+				busySince = System.nanoTime();
+				collecting = true;
+				for (int i = 0; i < BATCH; i++) {
+					try {
+						processUCXUDPMessage(new String(data, StandardCharsets.UTF_8));
+					} catch (RuntimeException ex) {
+						packetError(ex);
+					}
+					processed++;
+					if (i + 1 == BATCH || (data = queue.poll()) == null) break;
+				}
+				flushContacts();
+			} catch (InterruptedException ex) {
+				return;
+			} catch (RuntimeException ex) {
+				packetError(ex);
+			} finally {
+				collecting = false;
+				busySince = 0;
+			}
+		}
+	}
+
+	private void packetError(Exception ex) {
+		invalid++;
+		LOG.log(Level.WARNING, "Logger packet rejected", ex);
+		report("packet dropped after error: " + ex, false);
+	}
+
+	private void flushContacts() {
+		if (pending.isEmpty()) return;
+		List<ExternalLoggedQso> contacts = List.copyOf(pending);
+		pending.clear();
+		boolean committed = false;
+		if (contacts.size() > 1) {
+			try {
+				committed = client.recordLoggerBatch(contacts);
+			} catch (RuntimeException ex) {
+				LOG.log(Level.WARNING, "Logger batch callback failed, retrying individually", ex);
+			}
+		}
+		StringBuilder backup = new StringBuilder();
+		for (ExternalLoggedQso contact : contacts) {
+			try {
+				ChatMember member = contact.toWorkedChatMember();
+				if (committed || client.recordLoggedQso(contact, member)) {
+					saved++;
+					lastQso = System.currentTimeMillis();
+				} else {
+					failed++;
+				}
+				backup.append('\n').append(member);
+			} catch (RuntimeException ex) {
+				failed++;
+				packetError(ex);
+			}
+		}
+		if (!backup.isEmpty()) appendToUdpBackupFile(
+				client.getChatPreferences().getLogSynch_storeWorkedCallSignsFileNameUDPMessageBackup(),
+				backup.toString());
 	}
 
 	public String processUCXUDPMessage(String udpPacketToProcess) {
 
 		String udpMsg = helper_extractXmlPayload(udpPacketToProcess);
 
-        ThreadStateMessage threadStateMessage = new ThreadStateMessage(this.ThreadNickName, true, "received Message\n" + udpMsg, false);
-
-        callBackToController.onThreadStatus(ThreadNickName,threadStateMessage);
+		report("received Message\n" + udpMsg, false);
 
 		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
 		try {
@@ -335,7 +372,7 @@ public class ReadUDPbyUCXMessageThread extends Thread {
 				 * QSO and TRX information share the same UDP receiver. The log-sync
 				 * preference therefore controls processing, not ownership of the socket.
 				 */
-				if (!client.getChatPreferences().isLogsynch_ucxUDPWkdCallListenerEnabled()) {
+				if (!(logEnabled != null ? logEnabled : client.getChatPreferences().isLogsynch_ucxUDPWkdCallListenerEnabled())) {
 					return "";
 				}
 
@@ -349,36 +386,26 @@ public class ReadUDPbyUCXMessageThread extends Thread {
 
 						String call = helper_getOptionalElementText(element, "call");
 						String rawBand = helper_getOptionalElementText(element, "band");
-						String gridSquare = helper_resolveLocatorFromContactInfo(element);
-						String points = helper_getOptionalElementText(element, "points");
+						LoggerLocator grid = LoggerLocator.resolve(tag -> helper_getOptionalElementText(element, tag), call);
 						LoggedQsoBand loggedBand = LoggedQsoBand.fromLoggerValue(rawBand);
 						ExternalLoggedQso loggedQso = ExternalLoggedQso.create(
-								call, loggedBand, gridSquare, "UCXLOG").orElse(null);
+								call, loggedBand, grid.value(), "UCXLOG").orElse(null);
 						if (loggedQso == null) {
-							System.out.println("[ReadUDPFromUCX, warning]: QSO packet without usable callsign ignored");
+							invalid++;
 							continue;
 						}
 
-						System.out.println("[Readudp, info ]: received Current Element :" + node.getNodeName()
-								+ "call: " + call + " / " + rawBand + " ----> " + points + " POINTS");
-
-//						client.getChatPreferences().setBcn_contestScoreSum(Long.parseLong(points));
-
-						ChatMember workedCall = loggedQso.toWorkedChatMember();
-						if (loggedBand == null && !rawBand.isEmpty()) {
-							System.out.println("[ReadUDPFromUCX, warning]: unexpected band value: \"" + rawBand + "\"");
-						}
-
-						client.recordLoggedQso(loggedQso, workedCall);
-						
-
-						appendToUdpBackupFile(this.client.getChatPreferences()
-								.getLogSynch_storeWorkedCallSignsFileNameUDPMessageBackup(),
-								"\n" + workedCall.toString());
+						// Count accepted contacts once, irrespective of database retries.
+						if (grid.hasConflict()) locatorConflicts++;
+						if (loggedQso.getLocator() == null) withoutLocator++;
+						else withLocator++;
+						pending.add(loggedQso);
+						if (!collecting || pending.size() >= BATCH) flushContacts();
 
 					}
 				}
 			} else {
+				flushContacts();
 				list = doc.getElementsByTagName("RadioInfo");
 
 				/*
@@ -386,7 +413,7 @@ public class ReadUDPbyUCXMessageThread extends Thread {
 				 * QRG synchronization is disabled. Ignore them unless TRX sync is enabled.
 				 */
 				if (list.getLength() != 0
-						&& !client.getChatPreferences().isTrxSynch_ucxLogUDPListenerEnabled()) {
+						&& !(radioEnabled != null ? radioEnabled : client.getChatPreferences().isTrxSynch_ucxLogUDPListenerEnabled())) {
 					return "";
 				}
 
@@ -486,17 +513,7 @@ public class ReadUDPbyUCXMessageThread extends Thread {
 			}
 
 		} catch (ParserConfigurationException | SAXException | IOException e) {
-			e.printStackTrace();
-			System.out.println(e.getCause());
-			System.out.println(e.getMessage());
-
-//            threadStatusMessage = new String[2];
-//            threadStatusMessage[0] = "STOPPED";
-//            threadStatusMessage[1] = Arrays.toString(e.getStackTrace());
-            threadStateMessage = new ThreadStateMessage(this.ThreadNickName, true, "CRASHED" + udpMsg, true);
-            threadStateMessage.setCriticalStateFurtherInfo(Arrays.toString(e.getStackTrace()));
-
-            callBackToController.onThreadStatus(ThreadNickName,threadStateMessage);
+			packetError(e);
 
 		}
 
@@ -529,20 +546,7 @@ public class ReadUDPbyUCXMessageThread extends Thread {
 	}
 
 	public boolean terminateConnection() throws IOException {
-//        String[] threadStatusMessage = new String[2];
-//        threadStatusMessage = new String[2];
-//        threadStatusMessage[0] = "STOPPED";
-//        threadStatusMessage[1] = "Connection terminated for purpose.";
-//        callBackToController.onThreadStatus(ThreadNickName,threadStatusMessage);
-
-        ThreadStateMessage threadStateMessage = new ThreadStateMessage(this.ThreadNickName, false, "terminated", false);
-        callBackToController.onThreadStatus(ThreadNickName,threadStateMessage);
-
-		DatagramSocket listeningSocket = this.socket;
-		if (listeningSocket != null && !listeningSocket.isClosed()) {
-			listeningSocket.close();
-		}
-
+		interrupt();
 		return true;
 
 	}
