@@ -779,37 +779,8 @@ public class ChatController implements ThreadStatusCallback {
 
 		this.setDisconnectionPerformedByUser(true);
 
-		try {
-			/**
-			 * Kill UCX and Wintest packetreader by sending poison pill to the reader threads
-			 */
-			DatagramSocket dsocket;
-
-			String host = "255.255.255.255";
-			int port = chatPreferences.getLogsynch_ucxUDPWkdCallListenerPort();
-			InetAddress address;
-
-			address = InetAddress.getByName("255.255.255.255");
-			DatagramPacket packet = new DatagramPacket(ApplicationConstants.DISCONNECT_RDR_POISONPILL.getBytes(), ApplicationConstants.DISCONNECT_RDR_POISONPILL.length(), address, port);
-            DatagramPacket killWintestReaderPacket = new DatagramPacket(ApplicationConstants.DISCONNECT_RDR_POISONPILL.getBytes(), ApplicationConstants.DISCONNECT_RDR_POISONPILL.length(), address, chatPreferences.getLogsynch_wintestNetworkPort());
-
-            dsocket = new DatagramSocket();
-			dsocket.setBroadcast(true);
-			dsocket.send(packet);
-			dsocket.close();
-
-            dsocket = new DatagramSocket();
-            dsocket.setBroadcast(true);
-            dsocket.send(killWintestReaderPacket);
-            dsocket.close();
-
-			readUDPbyUCXThread.interrupt();
-			stopWintestUdpListener();
-
-
-		} catch (Exception error) {
-			System.out.println("Chatcrontroller, ERROR: unable to send poison pill to ucxThread");
-		}
+		if (ApplicationConstants.DISCSTRING_DISCONNECT_AND_CLOSE.equals(action)) stopLoggerUdp();
+		stopWintestUdpListener();
 
 		try {
 			/**
@@ -873,7 +844,6 @@ public class ChatController implements ThreadStatusCallback {
 //			consoleReader.interrupt();
 			messageProcessor.interrupt();
 			
-			readUDPbyUCXThread.interrupt();
 			stopWintestUdpListener();
 
 
@@ -939,7 +909,6 @@ public class ChatController implements ThreadStatusCallback {
 //			consoleReader.interrupt();
 //			messageProcessor.interrupt();
 
-			readUDPbyUCXThread.interrupt(); //need poisonpill?
 			stopWintestUdpListener();
 
 			airScoutUDPReaderThread.interrupt(); //need poisonpill?
@@ -978,9 +947,7 @@ public class ChatController implements ThreadStatusCallback {
 		cancelTimer(ASQueryTimer);
 		ASQueryTimer = null;
 
-		stopUdpReader(readUDPbyUCXThread,
-				chatPreferences.getLogsynch_ucxUDPWkdCallListenerPort());
-		readUDPbyUCXThread = null;
+		if (ApplicationConstants.DISCSTRING_DISCONNECT_AND_CLOSE.equals(action)) stopLoggerUdp();
 		stopUdpReader(readUDPByWintestThread,
 				chatPreferences.getLogsynch_wintestNetworkPort());
 		stopWintestUdpListener();
@@ -1620,7 +1587,50 @@ public class ChatController implements ThreadStatusCallback {
 	private String praktiKSTVersionInfo = "2022-10 - 2022-12\ndeveloped by DO5AMF, Marc and DN9APW, Philipp Wagner\nContact: praktimarc@gmail.com\nDonations via paypal are welcome";
 
 	private int port = 23001; // kst4contest.test 4 23001 //TODO: auslagern in Chatprefs
-	private ReadUDPbyUCXMessageThread readUDPbyUCXThread;
+	private volatile ReadUDPbyUCXMessageThread readUDPbyUCXThread;
+	private final Object loggerLock = new Object();
+	private boolean loggerClosed;
+
+	/** The shared QSO/RadioInfo service belongs to the profile, even while offline. */
+	public void reconfigureLoggerUdp() {
+		synchronized (loggerLock) {
+			if (loggerClosed) return;
+			boolean log = chatPreferences.isLogsynch_ucxUDPWkdCallListenerEnabled();
+			boolean radio = chatPreferences.isTrxSynch_ucxLogUDPListenerEnabled();
+			int port = chatPreferences.getLogsynch_ucxUDPWkdCallListenerPort();
+			if (readUDPbyUCXThread != null && readUDPbyUCXThread.matches(port, log, radio)) return;
+			if ((log || radio) && (port < 1 || port > 65535)) {
+				LOGGER.warning("Invalid logger UDP port " + port);
+				onThreadStatus("UDP-Log msg", new ThreadStateMessage("UDP-Log msg", false,
+						"Invalid UDP port " + port, true));
+				return;
+			}
+			drainLogger();
+			if (!log && !radio) return;
+			readUDPbyUCXThread = new ReadUDPbyUCXMessageThread(port, this, this);
+			readUDPbyUCXThread.configure(log, radio);
+			readUDPbyUCXThread.setDaemon(true);
+			readUDPbyUCXThread.start();
+		}
+	}
+
+	void stopLoggerUdp() {
+		synchronized (loggerLock) {
+			loggerClosed = true;
+			drainLogger();
+		}
+	}
+
+	private void drainLogger() {
+		if (readUDPbyUCXThread == null) return;
+		readUDPbyUCXThread.interrupt();
+		ReadUDPbyUCXMessageThread.awaitEnd(readUDPbyUCXThread);
+		readUDPbyUCXThread = null;
+	}
+
+	ReadUDPbyUCXMessageThread loggerListener() {
+		return readUDPbyUCXThread;
+	}
     private ReadUDPByWintestThread readUDPByWintestThread;
 
 	/**
@@ -2914,6 +2924,30 @@ private SimpleRoster<String>
 		}
 	}
 
+	/** Publish only committed rows. A failed transaction falls back to single QSO processing. */
+	boolean recordLoggerBatch(java.util.List<ExternalLoggedQso> contacts) {
+		if (dbHandler == null) return false;
+		try {
+			dbHandler.storeLoggerBatch(contacts);
+		} catch (SQLException | RuntimeException ex) {
+			LOGGER.log(Level.WARNING, "Logger batch failed, retrying individually", ex);
+			return false;
+		}
+		for (ExternalLoggedQso contact : contacts) {
+			try {
+				if (contact.getBand() != null && contact.getBand().getProjectBand() != null
+						&& contact.getLocator() != null) {
+					workedGrossFieldCache.addWorked(contact.getBand().getProjectBand(), contact.getLocator());
+				}
+				applyExternalLoggedQso(contact);
+			} catch (RuntimeException ex) {
+				LOGGER.log(Level.WARNING, "Could not publish persisted logger QSO", ex);
+			}
+		}
+		fireUserListUpdate("Logger batch committed");
+		return true;
+	}
+
 	/**
 	 * Brings one row of the worked-database table up to date after a QSO was stored, so
 	 * the open settings tab shows it without a manual refresh. Reads only that row: a log
@@ -3852,9 +3886,7 @@ private SimpleRoster<String>
 			writeThread.setName("Writethread-telnetwriter");
 			writeThread.start();
 
-			readUDPbyUCXThread = new ReadUDPbyUCXMessageThread(chatPreferences.getLogsynch_ucxUDPWkdCallListenerPort(), this, this);
-			readUDPbyUCXThread.setName("readUDPbyUCXThread");
-			readUDPbyUCXThread.start();
+			reconfigureLoggerUdp();
 
 			if (chatPreferences.isLogsynch_wintestNetworkListenerEnabled()) {
 				startWintestUdpListener();
@@ -4036,13 +4068,7 @@ private SimpleRoster<String>
 		setDisconnectionPerformedByUser(false);
 		startScoreScheduler();
 
-		if (readUDPbyUCXThread == null || !readUDPbyUCXThread.isAlive()) {
-			readUDPbyUCXThread = new ReadUDPbyUCXMessageThread(
-					chatPreferences.getLogsynch_ucxUDPWkdCallListenerPort(),
-					this, this);
-			readUDPbyUCXThread.setName("readUDPbyUCXThread");
-			readUDPbyUCXThread.start();
-		}
+		reconfigureLoggerUdp();
 
 		if (chatPreferences.isLogsynch_wintestNetworkListenerEnabled()) {
 			startWintestUdpListener();

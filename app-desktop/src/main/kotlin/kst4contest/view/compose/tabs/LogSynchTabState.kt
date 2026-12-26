@@ -20,8 +20,7 @@ import kst4contest.view.compose.setting
  * The broadcast address the JavaFX window auto-detected while building the pane is detected
  * by repairStoredSettings now, before the window is built, not by this state.
  *
- * Ports, transports and framing are untouched: the accepted values, the defaults and
- * the moment a socket is rebound are the ones the JavaFX window had.
+ * The QSO and TRX feeds share one profile socket. Apply writes both settings before rebinding.
  *
  * @param restartWintestListener rebinds the Win-Test UDP listener; maps to
  *   ChatController.restartWintestUdpListenerIfEnabled()
@@ -32,6 +31,7 @@ class LogSynchTabState(
     private val draft: SettingsDraft,
     private val restartWintestListener: () -> Unit,
     private val stopWintestListener: () -> Unit,
+    private val applyLogger: () -> Unit = {},
 ) {
 
     var logsynch_fileBasedWkdCallInterpreterEnabled: Boolean by draft.setting(
@@ -50,15 +50,15 @@ class LogSynchTabState(
 
     var logsynch_ucxUDPWkdCallListenerEnabled: Boolean by draft.setting(
         { prefs.isLogsynch_ucxUDPWkdCallListenerEnabled() },
+        effectKey = "loggerUdp",
+        effect = applyLogger,
     ) { prefs.setLogsynch_ucxUDPWkdCallListenerEnabled(it) }
 
-    /**
-     * Shared UDP port for QSO and TRX messages, default 12060. The JavaFX field
-     * accepted any number here and rebound nothing — that listener comes up at start —
-     * so neither a range nor a restart is added.
-     */
+    /** Shared QSO and RadioInfo port. */
     var logsynch_ucxUDPWkdCallListenerPort: Int by draft.setting(
         { prefs.getLogsynch_ucxUDPWkdCallListenerPort() },
+        effectKey = "loggerUdp",
+        effect = applyLogger,
     ) { prefs.setLogsynch_ucxUDPWkdCallListenerPort(it) }
 
     var logsynch_wintestNetworkListenerEnabled: Boolean by draft.setting(

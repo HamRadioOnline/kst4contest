@@ -30,6 +30,10 @@ If a band is available, the callsign is marked as worked on that band. If the pa
 
 KST4Contest must be running when the packet is transmitted. Some logging applications can, however, resend an existing log: QARTest provides **Invia log completo**, while DXLog.net sends `contactreplace` packets when broadcasting the complete log. KST4Contest processes both mechanisms.
 
+The active profile starts the UDP listener when either QSO or frequency sync on this port is enabled. Reception continues without an ON4KST login and after a manual chat disconnect. Port changes take effect on Apply. When you switch profiles, queued QSOs finish processing against the previous profile's database.
+
+After running `BCLOG` in DXLog.net, let processing finish and refresh the worked database. Selecting the tab and pressing Refresh both read SQLite. The selected station remains visible in the station list until you change the selection. If QSOs are missing, search the debug log for `Logger UDP`. The `overflow` count covers drops in the application queue. It cannot detect loss on the network or in the operating system's receive buffer.
+
 **Default port:** `12060`
 
 ---
@@ -85,6 +89,10 @@ For the built-in DX cluster server: configure N1MM+ as a DX cluster client (serv
 - Port: 12060
 
 When broadcasting the complete logbook, DXLog.net uses `contactreplace` instead of `contactinfo`. KST4Contest processes both packet types. Older QSOs can therefore be imported by starting a complete-log broadcast while KST4Contest is running.
+
+Both settings of **Use N1MM QSO format** work for the VHF contest tested with DXLog.net 2.6.40 (VHF-REG-1). In native mode, KST4Contest reads the other station’s six-character locator from the exchange fields. In N1MM mode, it reads the received exchange in `CabrilloString` only if the VHF record has the expected layout and both callsigns match the XML message. A missing or ambiguous locator does not prevent the Worked mark or overwrite a stored locator.
+
+Run `BCLOG` again to fill in missing locators and worked grid squares. In the debug log, `withLocator` counts accepted contacts with a locator and `withoutLocator` counts those without an unambiguous locator. `locatorConflicts` is the subset with conflicting values. These counters start with the receiver and include repeated broadcasts.
 
 ### Win-Test
 

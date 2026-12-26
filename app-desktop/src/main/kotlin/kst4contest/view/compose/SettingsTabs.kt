@@ -205,6 +205,7 @@ fun buildSettingsTabs(
         draft,
         restartWintestListener = { controller.restartWintestUdpListenerIfEnabled() },
         stopWintestListener = { controller.stopWintestUdpListener() },
+        applyLogger = controller::reconfigureLoggerUdp,
     )
 
     val workedDatabaseState = WorkedDatabaseTabState(
@@ -241,7 +242,7 @@ fun buildSettingsTabs(
     return listOf(
         SettingsTab({ kst4contest.view.i18n.CurrentStrings.get().tabStation }) { StationTab(stationState, reportRefusal) },
         SettingsTab({ kst4contest.view.i18n.CurrentStrings.get().tabLogSynch }) { LogSynchTab(logSynchState) },
-        SettingsTab({ kst4contest.view.i18n.CurrentStrings.get().tabTrxSynch }) { TrxSynchTab(TrxSynchTabState(prefs, draft, applySecondRotator = { controller.reconfigureSecondRotator(); host.refreshSo2rState() }, applyOwnQrgFollower = host::applyOwnQrgFollower)) },
+        SettingsTab({ kst4contest.view.i18n.CurrentStrings.get().tabTrxSynch }) { TrxSynchTab(TrxSynchTabState(prefs, draft, applySecondRotator = { controller.reconfigureSecondRotator(); host.refreshSo2rState() }, applyOwnQrgFollower = { enabled -> controller.reconfigureLoggerUdp(); host.applyOwnQrgFollower(enabled) })) },
         SettingsTab({ kst4contest.view.i18n.CurrentStrings.get().tabAirscout }) { AirscoutTab(AirscoutTabState(prefs, draft)) },
         SettingsTab({ kst4contest.view.i18n.CurrentStrings.get().tabNotification }) { NotificationTab(notificationState, reportRefusal) },
         SettingsTab({ kst4contest.view.i18n.CurrentStrings.get().tabShortcuts }) { ShortcutsTab(shortcutsState, reportRefusal) },
@@ -253,7 +254,7 @@ fun buildSettingsTabs(
          */
         SettingsTab(
             { kst4contest.view.i18n.CurrentStrings.get().tabWorkedDatabase },
-            onSelected = { controller.refreshWorkedStateAndDatabaseListFromDatabase() },
+            onSelected = workedDatabaseState::refresh,
         ) { WorkedDatabaseTab(workedDatabaseState) },
         SettingsTab({ kst4contest.view.i18n.CurrentStrings.get().tabGui }) { GuiOptionsTab(GuiOptionsTabState(prefs, draft, languageStore)) },
         /*

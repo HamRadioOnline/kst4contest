@@ -111,4 +111,26 @@ class WorkedDatabaseTabStateTest {
 
         assertEquals(1, r.refreshCalls)
     }
+
+    @Test
+    fun `refresh reads SQLite before snapshotting the controller roster`() {
+        val c = kst4contest.controller.ChatController()
+        val db = kst4contest.controller.DBController("profiles/${java.util.UUID.randomUUID()}/test.db", false)
+        try {
+            c.setDbHandler(db)
+            val state = WorkedDatabaseTabState(
+                resetInDatabase = { 0 },
+                refreshGuiLists = {},
+                refreshView = c::refreshWorkedStateAndDatabaseListFromDatabase,
+                workedRoster = c.getLst_DBBasedWkdCallSignList(),
+            )
+            val member = kst4contest.model.ChatMember().apply { setCallSign("9A4M") }
+            assertTrue(c.markStationWorkedOnBand(member, kst4contest.model.Band.B_144))
+            assertTrue(state.workedStations.isEmpty())
+            state.refresh()
+            assertTrue(state.workedStations.single().isWorked144())
+        } finally {
+            db.closeDBConnection()
+        }
+    }
 }

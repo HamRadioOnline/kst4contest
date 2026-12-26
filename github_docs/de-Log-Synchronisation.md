@@ -30,6 +30,10 @@ Liegt eine Bandinformation vor, wird das Rufzeichen für dieses Band als gearbei
 
 KST4Contest muss zum Zeitpunkt der Übertragung laufen. Einige Logprogramme können jedoch das vorhandene Log erneut senden: QARTest bietet dafür **Invia log completo**; DXLog.net sendet beim Broadcast des vollständigen Logs `contactreplace`-Pakete, die KST4Contest ebenfalls verarbeitet.
 
+Der UDP-Empfänger startet mit dem aktiven Profil, sobald die QSO- oder Frequenzsynchronisation über diesen Port aktiviert ist. Auch ohne ON4KST-Login und nach einem manuellen Chat-Disconnect empfängt KST4Contest weiter. Änderungen am Port werden beim Übernehmen wirksam. Beim Profilwechsel werden bereits angenommene QSOs noch in der bisherigen Datenbank verarbeitet.
+
+Nach `BCLOG` in DXLog.net die Verarbeitung abwarten und die Worked-Datenbank aktualisieren. Der Tab und die Schaltfläche zum Aktualisieren lesen den aktuellen Stand aus SQLite. Die ausgewählte Station bleibt in der Stationsliste bis zum Auswahlwechsel sichtbar. Bei fehlenden QSOs im Debuglog nach `Logger UDP` suchen. `overflow` zählt verworfene Pakete in KST4Contest. Verluste im Netzwerk oder im Empfangspuffer des Betriebssystems sind darin nicht enthalten.
+
 **Standardport:** `12060`
 
 ---
@@ -85,6 +89,10 @@ Für den integrierten DX-Cluster-Server: N1MM+ als DX-Cluster-Client konfigurier
 - Port: 12060
 
 Beim Broadcast des vollständigen Logbuchs verwendet DXLog.net `contactreplace` anstelle von `contactinfo`. KST4Contest verarbeitet beide Pakettypen. Damit können auch ältere QSOs übernommen werden, wenn der vollständige Broadcast ausgelöst wird, während KST4Contest läuft.
+
+Für den in DXLog.net 2.6.40 getesteten VHF-Contest (VHF-REG-1) funktionieren beide Einstellungen von **Use N1MM QSO format**. Im nativen Format liest KST4Contest den sechsstelligen Locator der Gegenstation aus den Exchange-Feldern. Im N1MM-Format wertet es bei passender VHF-Zeilenstruktur den empfangenen Teil von `CabrilloString` aus. Beide Rufzeichen müssen zur XML-Meldung passen. Bei fehlenden oder widersprüchlichen Locatorangaben bleibt die Worked-Markierung erhalten. Ein bereits gespeicherter Locator bleibt in diesem Fall unverändert.
+
+Ein erneutes `BCLOG` kann fehlende Locator und Großfelder ergänzen. Im Debuglog zählt `withLocator` die erkannten QSOs mit Locator und `withoutLocator` die QSOs ohne eindeutigen Locator. `locatorConflicts` ist die Teilmenge mit widersprüchlichen Angaben. Die Zähler gelten seit dem Start des Empfängers und zählen wiederholt übertragene QSOs erneut.
 
 ### Win-Test
 
