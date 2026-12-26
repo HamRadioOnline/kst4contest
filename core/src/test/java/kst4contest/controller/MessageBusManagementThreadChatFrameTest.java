@@ -26,6 +26,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 import kst4contest.ApplicationConstants;
@@ -118,6 +120,61 @@ class MessageBusManagementThreadChatFrameTest {
     }
 
     // --- addressed to me ----------------------------------------------------
+
+    @Test
+    @Timeout(10)
+    void personalSysopNoticeUsesTheLoginInFieldFive() throws InterruptedException {
+        prefs.setStn_loginCallSign("DO5AMF");
+        String text = "Your email is wrong. Please update with the command \"/SETEMAIL MyEmail\""
+                + " or MENU > Change settings (Web access)";
+        runThrough(message("CH|3|1789423835|ON4KST|sysop|DO5AMF|" + text + "|ON4KST|"));
+
+        ChatMessage notice = singlePublished();
+        assertEquals("ON4KST", notice.getSender().getCallSign());
+        assertEquals("DO5AMF", notice.getReceiver().getCallSign());
+        assertTrue(notice.isMessageDirectedToMe());
+        assertFalse(notice.isMessageDirectedToCommunity());
+        assertEquals(ChatCategory.MICROWAVE, notice.getChatCategory().getCategoryNumber());
+        assertEquals("1789423835", notice.getMessageGeneratedTime());
+        assertEquals(text, notice.getMessageText());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CH", "CR"})
+    @Timeout(10)
+    void sysopNoticesAreDisplayOnly(String opcode) throws InterruptedException {
+        enableAllPrivateMessageSounds();
+        prefs.setMessageHandling_autoAnswerEnabled(true);
+        prefs.setNotify_dxClusterServerEnabled(true);
+        prefs.setStn_loginCallSign("DN9APW-2");
+        runThrough(message(opcode + "|2|1789423835|ON4KST|sysop|DN9APW-2|"
+                + "//ver //bell ur qrg? 144.300|ON4KST|"));
+
+        ChatMessage notice = singlePublished();
+        assertEquals("DN9APW-2", notice.getReceiver().getCallSign());
+        assertTrue(notice.isMessageDirectedToMe());
+        assertTrue(txBus.isEmpty());
+        verifyNoInteractions(playAudioUtils, dxClusterServer);
+        verify(controller, never()).applyDetectedFrequencyToActiveMembers(
+                any(ChatMember.class), any(Band.class), anyDouble());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "ON4KST|sysop|0|test|ON4KST",
+            "ON4KST|sysop|DN9APW-2|test|ON4KST",
+            "DL1ABC|sysop|DN9APW|test|ON4KST",
+            "ON4KST|Hans|DN9APW|test|ON4KST",
+            "ON4KST|sysop|DN9APW|test|DL2XYZ"
+    })
+    @Timeout(10)
+    void otherFramesKeepTheirRegularReceiver(String body) throws InterruptedException {
+        runThrough(message("CH|2|1789423835|" + body + "|"));
+
+        ChatMessage published = singlePublished();
+        assertEquals(body.substring(body.lastIndexOf('|') + 1), published.getReceiver().getCallSign());
+        assertFalse(published.isMessageDirectedToMe());
+    }
 
     @Test
     @Timeout(10)

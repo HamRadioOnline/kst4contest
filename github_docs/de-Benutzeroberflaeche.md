@@ -58,6 +58,8 @@ Beide Hinweise blinken ungefähr zwölf Sekunden und verschwinden anschließend 
 
 Das PM-Fenster zeigt die an das lokale Login-Rufzeichen adressierten Privatnachrichten und die zugehörigen ausgehenden Antworten.
 
+Persönliche Hinweise von `ON4KST` (`sysop`) erscheinen ebenfalls im PM-Fenster, etwa die Aufforderung, die E-Mail-Adresse zu prüfen. KST4Contest beantwortet diese Hinweise auch bei aktivierter automatischer Antwort nicht und spielt dafür keinen Benachrichtigungston ab.
+
 Nicht selbst gesendete Nachrichten erscheinen dort zusätzlich, wenn ihr Text ohne Beachtung der Groß- und Kleinschreibung das konfigurierte eigene Login-Rufzeichen enthält. Das gilt für öffentliche Nachrichten an `ALL` ebenso wie für gerichtete Nachrichten zwischen anderen Chatteilnehmern. Gerade im zweiten Fall lässt sich dieses PM-Catching flapsig als **„Lästererkennung“** bezeichnen.
 
 Der tatsächliche Empfänger, der Nachrichtentext, die Chat-Kategorie und das Routing bleiben unverändert. Die Nachricht erhält lediglich eine zusätzliche Darstellung im PM-Fenster.
