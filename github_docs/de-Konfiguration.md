@@ -936,7 +936,9 @@ Das vollständige UDP-Protokoll ist im [PSTRotatorAz User Manual](https://www.qs
 
 Beim Programmstart wird die aktuelle eigene QTF mit der im aktiven Root- oder Operatorprofil gespeicherten Vorgabe **QTF** initialisiert. Sie dient nur als Startwert. Änderungen während des Betriebs verändern diese gespeicherte Vorgabe nicht.
 
-KST4Contest fragt PSTRotator alle zwei Sekunden nach der aktuellen Azimutposition und dem Betriebsmodus. Die zurückgemeldete Azimutposition wird als `actualQTF` übernommen.
+KST4Contest fragt Azimut und Betriebsmodus alle zwei Sekunden ab. Nach einem Fahrbefehl erfolgt die nächste Abfrage nach 1,5 Sekunden. Eingehende Positionsmeldungen aktualisieren `actualQTF` auch während der Pause.
+
+Die Option **SPID-Workaround für ältere Steuergeräte aktivieren** gilt je Profil und getrennt für PSTRotator 1 und 2. Sie ist standardmäßig aus. Nur wenn ein älteres Steuergerät den ersten Befehl gelegentlich ignoriert, kommt die [Wiederholung über 0°](de-Funktionen#rückmeldung-und-spid-kompatibilität) infrage.
 
 Bei aktivierter PSTRotator-Integration ist das QTF-Feld im Hauptfenster deshalb nicht manuell editierbar. Es zeigt die zuletzt von PSTRotator gemeldete Position.
 

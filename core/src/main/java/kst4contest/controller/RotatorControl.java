@@ -4,6 +4,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -11,9 +13,7 @@ import java.util.logging.Logger;
 /**
  * One PSTRotator as the operator drives it: start and stop, a heading command with its
  * delayed compatibility check, and the last reported position.
- *
- * <p>Moved out of ChatController unchanged so SO2R can run one per radio. The command
- * scheduler is shared and passed in; nothing here blocks the UI thread.</p>
+ * <p>Each radio owns its feedback and pending command. The scheduler is shared.</p>
  */
 public final class RotatorControl {
 
@@ -36,16 +36,41 @@ public final class RotatorControl {
      */
     public static final double REACHED_TOLERANCE_DEGREES = 1.0;
 
+    // Polls resume at 1.5 s and 3.5 s. Allow replies time to arrive before deciding.
+    static final long CHECK_MILLIS = 5000;
+    private static final long BASELINE_MAX_AGE = TimeUnit.SECONDS.toNanos(3);
+    private static final long REPORT_MAX_AGE = TimeUnit.SECONDS.toNanos(2);
+    private static final long MIN_REPORT_SPAN = TimeUnit.MILLISECONDS.toNanos(1500);
+    private static final double MOTION_DEGREES = 0.5;
+
     private final String threadName;
     private final Function<RotatorControl, Link> linkFactory;
     private final ScheduledExecutorService retryScheduler;
     private final Consumer<Double> reportedAzimuthSink;
+    private final BooleanSupplier spidEnabled;
+    private final LongSupplier nanoTime;
 
     private volatile Link link;
-    private ScheduledFuture<?> pendingRetry;
-
-    /* Updated by the receiver thread; read by the retry check, never from UI state. */
     private volatile double lastReportedAzimuth = Double.NaN;
+    private long lastReportedAt;
+    private CommandCheck pending;
+
+    /** Only the current command can act. A cancelled scheduler task may already be running. */
+    private static final class CommandCheck {
+        final double target;
+        final double initial;
+        final long sentAt;
+        final boolean spid;
+        long firstReportElapsed = -1;
+        ScheduledFuture<?> task;
+
+        CommandCheck(double target, double initial, long sentAt, boolean spid) {
+            this.target = target;
+            this.initial = initial;
+            this.sentAt = sentAt;
+            this.spid = spid;
+        }
+    }
 
     /**
      * @param threadName names the rotator in logs and in the status bar
@@ -56,6 +81,20 @@ public final class RotatorControl {
      */
     public RotatorControl(String threadName, Function<RotatorControl, Link> linkFactory,
                           ScheduledExecutorService retryScheduler, Consumer<Double> reportedAzimuthSink) {
+        this(threadName, linkFactory, retryScheduler, () -> false, reportedAzimuthSink);
+    }
+
+    public RotatorControl(String threadName, Function<RotatorControl, Link> linkFactory,
+                          ScheduledExecutorService retryScheduler, BooleanSupplier spidEnabled,
+                          Consumer<Double> reportedAzimuthSink) {
+        this(threadName, linkFactory, retryScheduler, spidEnabled, reportedAzimuthSink, System::nanoTime);
+    }
+
+    RotatorControl(String threadName, Function<RotatorControl, Link> linkFactory,
+                   ScheduledExecutorService retryScheduler, BooleanSupplier spidEnabled,
+                   Consumer<Double> reportedAzimuthSink, LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+        this.spidEnabled = spidEnabled;
         this.threadName = threadName;
         this.linkFactory = linkFactory;
         this.retryScheduler = retryScheduler;
@@ -75,11 +114,7 @@ public final class RotatorControl {
 
     /** Cancels a pending check, closes the connection and forgets the position. */
     public synchronized void stop() {
-        ScheduledFuture<?> retry = pendingRetry;
-        if (retry != null) {
-            retry.cancel(false);
-            pendingRetry = null;
-        }
+        cancelCheck();
         Link active = link;
         link = null;
         lastReportedAzimuth = Double.NaN;
@@ -93,21 +128,22 @@ public final class RotatorControl {
     }
 
     /** Tells the rotor to stop turning; used when the session ends. */
-    public void stopRotation() {
+    public synchronized void stopRotation() {
+        cancelCheck();
         Link active = link;
         if (active != null) {
             active.stopRotation();
         }
     }
 
-    /**
-     * Sends a new azimuth without blocking the caller.
-     *
-     * <p>Some SPID configurations occasionally ignore the first azimuth command. The latest
-     * reported position is therefore checked after two seconds. If no movement was reported
-     * and the target has not already been reached, the original compatibility sequence is
-     * sent again.</p>
-     */
+    private void cancelCheck() {
+        if (pending != null) {
+            pending.task.cancel(false);
+            pending = null;
+        }
+    }
+
+    /** Send a single target. The optional legacy retry requires evidence of a stationary rotor. */
     public synchronized void rotateTo(double azimuth) {
         if (!Double.isFinite(azimuth)) {
             LOGGER.log(Level.WARNING, "Ignoring invalid {0} azimuth: {1}", new Object[] { threadName, azimuth });
@@ -120,58 +156,82 @@ public final class RotatorControl {
             return;
         }
 
+        cancelCheck();
         double target = normalizeAzimuth(azimuth);
-        double positionBeforeCommand = lastReportedAzimuth;
-
         active.setTrackingMode(false);
-        LOGGER.log(Level.INFO, "Sending {0} azimuth requested by the operator: {1}", new Object[] { threadName, target });
+        long now = nanoTime.getAsLong();
         active.setAzimuth(target);
-
-        ScheduledFuture<?> previous = pendingRetry;
-        if (previous != null) {
-            previous.cancel(false);
-        }
-        pendingRetry = retryScheduler.schedule(
-                () -> retryIfRequired(positionBeforeCommand, target), 2, TimeUnit.SECONDS);
+        double initial = now - lastReportedAt <= BASELINE_MAX_AGE ? lastReportedAzimuth : Double.NaN;
+        CommandCheck check = new CommandCheck(target, initial, now, spidEnabled.getAsBoolean());
+        LOGGER.log(Level.INFO, "{0} target={1}, recent position={2}, legacy SPID={3}",
+                new Object[] { threadName, target, initial, check.spid });
+        pending = check;
+        check.task = retryScheduler.schedule(() -> checkPosition(check), CHECK_MILLIS, TimeUnit.MILLISECONDS);
     }
 
-    /** Called by the receiver thread for every reported position. */
+    /** Keep forwarding reports during the polling guard, even when they cancel the retry. */
     public void onAzimuthUpdate(double azimuth) {
         if (!Double.isFinite(azimuth)) {
-            LOGGER.log(Level.WARNING, "Ignoring invalid azimuth reported by {0}: {1}", new Object[] { threadName, azimuth });
+            LOGGER.log(Level.WARNING, "Ignoring invalid {0} azimuth: {1}", new Object[] { threadName, azimuth });
             return;
         }
         double normalized = normalizeAzimuth(azimuth);
-        lastReportedAzimuth = normalized;
+        synchronized (this) {
+            lastReportedAt = nanoTime.getAsLong();
+            lastReportedAzimuth = normalized;
+            if (pending != null) {
+                observePosition(pending, normalized);
+            }
+        }
         reportedAzimuthSink.accept(normalized);
     }
 
-    private void retryIfRequired(double positionBeforeCommand, double target) {
-        Link active = link;
-        if (active == null) {
+    private void observePosition(CommandCheck check, double position) {
+        long elapsed = lastReportedAt - check.sentAt;
+        boolean reached = angularDistance(position, check.target) < REACHED_TOLERANCE_DEGREES;
+        boolean moved = Double.isFinite(check.initial)
+                && angularDistance(position, check.initial) >= MOTION_DEGREES;
+        LOGGER.log(Level.FINE, "{0} position={1}, target={2}, elapsedMs={3}, moved={4}, reached={5}",
+                new Object[] { threadName, position, check.target, TimeUnit.NANOSECONDS.toMillis(elapsed),
+                        moved, reached });
+        // Movement in either direction vetoes the retry, even if the rotor later returns.
+        if (reached || moved) {
+            cancelCheck();
+        } else if (check.firstReportElapsed < 0 && elapsed >= PstRotatorClient.POLL_GUARD_NANOS) {
+            check.firstReportElapsed = elapsed;
+        }
+    }
+
+    private synchronized void checkPosition(CommandCheck check) {
+        if (pending != check || link == null) {
             return;
         }
-        double current = lastReportedAzimuth;
-
-        if (Double.isFinite(current) && angularDistance(current, target) < REACHED_TOLERANCE_DEGREES) {
-            LOGGER.log(Level.FINE, "{0} reached the requested azimuth without retry: {1}", new Object[] { threadName, target });
+        pending = null;
+        long now = nanoTime.getAsLong();
+        long age = now - lastReportedAt;
+        if (check.firstReportElapsed < 0 || age > REPORT_MAX_AGE) {
+            LOGGER.log(Level.WARNING, "{0} no recent position after target {1}, no retry",
+                    new Object[] { threadName, check.target });
             return;
         }
-
-        boolean noPositionFeedback = !Double.isFinite(current);
-        boolean positionUnchanged = Double.isFinite(positionBeforeCommand)
-                && Double.isFinite(current)
-                && angularDistance(positionBeforeCommand, current) < 0.5;
-
-        if (!noPositionFeedback && !positionUnchanged) {
-            LOGGER.log(Level.FINE, "{0} reported movement towards {1}; no retry required.", new Object[] { threadName, target });
+        if (!check.spid || !spidEnabled.getAsBoolean()) {
+            LOGGER.log(Level.FINE, "{0} SPID retry disabled for target {1}", new Object[] { threadName, check.target });
             return;
         }
-
-        LOGGER.log(Level.WARNING, "{0} reported no movement after the command for {1} degrees; "
-                + "sending the SPID compatibility retry.", new Object[] { threadName, target });
-        active.setAzimuth(0.0);
-        active.setAzimuth(target);
+        long span = lastReportedAt - check.sentAt - check.firstReportElapsed;
+        if (!Double.isFinite(check.initial) || span < MIN_REPORT_SPAN
+                || now - check.sentAt > TimeUnit.SECONDS.toNanos(6)) {
+            LOGGER.log(Level.FINE, "{0} insufficient or expired standstill evidence for {1}, no retry",
+                    new Object[] { threadName, check.target });
+            return;
+        }
+        LOGGER.log(Level.WARNING, "{0} stationary at {1}, sample ageMs={2}, legacy SPID retry for {3}",
+                new Object[] { threadName, lastReportedAzimuth, TimeUnit.NANOSECONDS.toMillis(age), check.target });
+        // A genuine north target already sends zero. Do not send that packet twice.
+        if (!"0.0".equals(PstRotatorClient.formatAzimuth(check.target))) {
+            link.setAzimuth(0.0);
+        }
+        link.setAzimuth(check.target);
     }
 
     static double angularDistance(double first, double second) {

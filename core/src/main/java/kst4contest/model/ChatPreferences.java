@@ -204,10 +204,12 @@ public class ChatPreferences {
 	int stn_on4kstServersPort = 23001;
 
 	boolean stn_pstRotatorEnabled = false;
+	private volatile boolean stn_pstRotatorSpidRetryEnabled;
 	boolean stn_qtfFilterDirectionAsAntennaHeadingOptedOut;
 	String stn_pstRotatorHost = "127.0.0.1";
 	int stn_pstRotatorPort = 12000;
 	boolean stn_pstRotator2Enabled = false;
+	private volatile boolean stn_pstRotator2SpidRetryEnabled;
 	String stn_pstRotator2Host = "127.0.0.1";
 	int stn_pstRotator2Port = 12010;
 
@@ -1088,6 +1090,14 @@ public class ChatPreferences {
 		this.notify_bandUpgradeHintOnLogEnabled = notify_bandUpgradeHintOnLogEnabled;
 	}
 
+	public boolean isStn_pstRotatorSpidRetryEnabled() {
+		return stn_pstRotatorSpidRetryEnabled;
+	}
+
+	public void setStn_pstRotatorSpidRetryEnabled(boolean enabled) {
+		this.stn_pstRotatorSpidRetryEnabled = enabled;
+	}
+
 	public boolean isStn_pstRotatorEnabled() {
 		return stn_pstRotatorEnabled;
 	}
@@ -1136,6 +1146,14 @@ public class ChatPreferences {
 		} else {
 			this.stn_pstRotatorPort = stn_pstRotatorPort;
 		}
+	}
+
+	public boolean isStn_pstRotator2SpidRetryEnabled() {
+		return stn_pstRotator2SpidRetryEnabled;
+	}
+
+	public void setStn_pstRotator2SpidRetryEnabled(boolean enabled) {
+		this.stn_pstRotator2SpidRetryEnabled = enabled;
 	}
 
 	public boolean isStn_pstRotator2Enabled() {
@@ -1944,6 +1962,10 @@ public class ChatPreferences {
 			stn_pstRotatorEnabled.setTextContent(this.stn_pstRotatorEnabled + "");
 			station.appendChild(stn_pstRotatorEnabled);
 
+			Element spidRetry1 = doc.createElement("stn_pstRotatorSpidRetryEnabled");
+			spidRetry1.setTextContent(Boolean.toString(this.stn_pstRotatorSpidRetryEnabled));
+			station.appendChild(spidRetry1);
+
 			Element stn_pstRotatorHost = doc.createElement("stn_pstRotatorHost");
 			stn_pstRotatorHost.setTextContent(this.stn_pstRotatorHost);
 			station.appendChild(stn_pstRotatorHost);
@@ -1955,6 +1977,10 @@ public class ChatPreferences {
 			Element stn_pstRotator2Enabled = doc.createElement("stn_pstRotator2Enabled");
 			stn_pstRotator2Enabled.setTextContent(this.stn_pstRotator2Enabled + "");
 			station.appendChild(stn_pstRotator2Enabled);
+
+			Element spidRetry2 = doc.createElement("stn_pstRotator2SpidRetryEnabled");
+			spidRetry2.setTextContent(Boolean.toString(this.stn_pstRotator2SpidRetryEnabled));
+			station.appendChild(spidRetry2);
 
 			Element stn_pstRotator2Host = doc.createElement("stn_pstRotator2Host");
 			stn_pstRotator2Host.setTextContent(this.stn_pstRotator2Host);
@@ -2847,6 +2873,7 @@ public class ChatPreferences {
 				stn_bandActive24G = getBoolean(stationEl, stn_bandActive24G, "stn_bandActive24G");
 
 				stn_pstRotatorEnabled = getBoolean(stationEl, stn_pstRotatorEnabled, "stn_pstRotatorEnabled");
+				stn_pstRotatorSpidRetryEnabled = getBoolean(stationEl, false, "stn_pstRotatorSpidRetryEnabled");
 				/*
 				 * The positive version-8 setting cannot distinguish an explicit false from its old
 				 * default. Absence of the opt-out marker therefore performs the approved migration
@@ -2876,6 +2903,7 @@ public class ChatPreferences {
 
 				// Added in release 1.50 for SO2R; absent in older files.
 				stn_pstRotator2Enabled = getBoolean(stationEl, stn_pstRotator2Enabled, "stn_pstRotator2Enabled");
+				stn_pstRotator2SpidRetryEnabled = getBoolean(stationEl, false, "stn_pstRotator2SpidRetryEnabled");
 				setStn_pstRotator2Host(getText(stationEl, stn_pstRotator2Host, "stn_pstRotator2Host"));
 				setStn_pstRotator2Port(getInt(stationEl, stn_pstRotator2Port, "stn_pstRotator2Port"));
 

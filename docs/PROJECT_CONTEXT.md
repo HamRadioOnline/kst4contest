@@ -327,7 +327,9 @@ section records only the durable architecture and operational boundaries.
 
 ## Important Decisions and Workarounds
 
-- SO2R (issue #46): `RadioSlot` FIRST/SECOND; `RadioSlotRouter` assigns RadioInfo by `RadioNr` and Win-Test STATUS by station name, everything to FIRST while `trxSynch_so2rEnabled` is off. Radio 2 writes SECONDQRG and `actualQTF2`. Rotator logic lives in `RotatorControl`, one per radio; the compatibility retry is unchanged. MO2R and multi-PC are separate projects and need their own design.
+- SO2R (issue #46): `RadioSlot` FIRST/SECOND; `RadioSlotRouter` assigns RadioInfo by `RadioNr` and Win-Test STATUS by station name, everything to FIRST while `trxSynch_so2rEnabled` is off. Radio 2 writes SECONDQRG and `actualQTF2`. Rotator logic lives in `RotatorControl`, one per radio. MO2R and multi-PC are separate projects and need their own design.
+- Rotator commands (#93, #180). Each profile stores independent opt-ins `stn_pstRotatorSpidRetryEnabled` and `stn_pstRotator2SpidRetryEnabled` (absent means false). Send TRACK=0 and the absolute AZIMUTH once by default. After each AZIMUTH defer AZ? and MODE? for 1.5 s, then poll every 2 s. RX stays active. The guard reduces the chance of querying an ERC during startup. The directional stop reported with Minos still needs hardware verification.
+- Only a legacy SPID command may retry. Compare a baseline at most 3 s old with reports after the guard spanning at least 1.5 s. At the 5 s check the latest sample must be at most 2 s old. Reject callbacks older than 6 s. Motion of at least 0.5° in either direction, target distance below 1°, stop, disconnect or a newer target cancels the check. Use circular distances and monotonic time. The sole retry sends 0° then the target (one packet for a north target).
 - **Settings take effect with Apply, not while they are edited** (release 1.50,
   `docs/superpowers/specs/2026-10-16-settings-apply-drafts-design.md`): the settings window
   stages every edit in a `SettingsDraft` that the tab states read through; Apply/Close, Save

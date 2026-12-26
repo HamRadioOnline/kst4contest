@@ -38,7 +38,7 @@ KST4Contest:
 
 1. calculates the azimuth from both station locators;
 2. disables PSTRotator tracking mode;
-3. sends the target as an integer azimuth; and
+3. sends the target azimuth with one decimal place; and
 4. receives the current position reported by PSTRotator.
 
 The function uses UDP. PSTRotator receives commands on the configured control port and reports its position on the following port.
@@ -58,13 +58,13 @@ The reported azimuth becomes the current QTF in KST4Contest. The value is subseq
 
 This shared use is intentional. The antenna should not be shown pointing in one direction while the filters and candidate calculations continue to assume another.
 
-## SPID compatibility check
+## Position queries and older SPID controllers
 
-Some SPID configurations occasionally fail to react to the first direction command.
+KST4Contest sends the target once. It waits 1.5 seconds before the next azimuth and mode queries, then resumes the two-second polling interval. The antenna display continues to follow incoming reports throughout.
 
-KST4Contest checks the reported position after two seconds. If no movement was reported and the target has not been reached, it sends one compatibility sequence through `0°` and then repeats the intended target.
+Some older SPID controllers occasionally ignore the first command. For those controllers, **Station** offers a separate compatibility switch for each rotator. It is off by default.
 
-The check runs in the background and does not block the user interface.
+With the switch enabled, KST4Contest checks for standstill after five seconds. A recent starting position and two separate, fresh reports must agree. If the target is still outstanding, the client can send `0°` followed by the target once. This may briefly turn the antenna towards north. Missing feedback never triggers a retry.
 
 ## Limits of the integration
 

@@ -95,9 +95,11 @@ internal fun copyStation(from: ChatPreferences, to: ChatPreferences) {
     to.setStn_pstRotatorEnabled(from.isStn_pstRotatorEnabled())
     to.setStn_pstRotatorHost(from.getStn_pstRotatorHost())
     to.setStn_pstRotatorPort(from.getStn_pstRotatorPort())
+    to.setStn_pstRotatorSpidRetryEnabled(from.isStn_pstRotatorSpidRetryEnabled())
     to.setStn_pstRotator2Enabled(from.isStn_pstRotator2Enabled())
     to.setStn_pstRotator2Host(from.getStn_pstRotator2Host())
     to.setStn_pstRotator2Port(from.getStn_pstRotator2Port())
+    to.setStn_pstRotator2SpidRetryEnabled(from.isStn_pstRotator2SpidRetryEnabled())
 
     // AirScout.
     to.setAirScout_asUDPListenerEnabled(from.isAirScout_asUDPListenerEnabled())

@@ -584,7 +584,7 @@ Nach der Auswahl einer Station steht im **Further Info**-Bereich der Button **Tu
 Ein Klick führt folgende Schritte aus:
 
 1. KST4Contest beendet den Tracking-Modus von PSTRotator.
-2. Der QTF der ausgewählten Station wird als ganzzahliger Azimut übertragen.
+2. KST4Contest überträgt das QTF der ausgewählten Station mit einer Nachkommastelle.
 3. PSTRotator steuert den konfigurierten Rotator.
 4. Die zurückgemeldete Position wird als aktuelle QTF in KST4Contest übernommen.
 
@@ -592,13 +592,13 @@ Der Button bleibt auch sichtbar, wenn die PSTRotator-Integration deaktiviert ist
 
 ### Rückmeldung und SPID-Kompatibilität
 
-KST4Contest fragt die aktuelle Azimutposition alle zwei Sekunden ab. Die Rückmeldung aktualisiert das eigene QTF-Feld und damit alle Funktionen, die von der Antennenrichtung abhängen.
+KST4Contest sendet das Ziel standardmäßig einmal. Nach jedem Fahrbefehl pausieren die Abfragen von Azimut und Betriebsmodus für 1,5 Sekunden. Danach fragt KST4Contest beide Werte wieder alle zwei Sekunden ab. Eingehende Positionsmeldungen aktualisieren das QTF auch während der Pause.
 
-Einige SPID-Konfigurationen übernehmen den ersten Richtungsbefehl gelegentlich nicht. KST4Contest prüft deshalb zwei Sekunden nach dem Befehl, ob PSTRotator eine Bewegung beziehungsweise das Erreichen des Ziels gemeldet hat.
+Einige ältere SPID-Steuergeräte ignorieren gelegentlich den ersten Fahrbefehl. Aktiviere **SPID-Workaround für ältere Steuergeräte aktivieren** im Reiter **Station** nur für den betroffenen Rotor. Die Option ist auch in bestehenden Profilen standardmäßig ausgeschaltet.
 
-Ist die Position unverändert und wurde das Ziel nicht erreicht, sendet KST4Contest einmalig eine Kompatibilitätssequenz über `0°` und anschließend erneut den eigentlichen Zielwert.
+Nach fünf Sekunden prüft KST4Contest, ob die Position vor dem Befehl und zwei zeitlich getrennte, aktuelle Rückmeldungen weiterhin denselben Stand zeigen. Nur wenn das Ziel noch nicht erreicht ist, sendet KST4Contest dann einmal `0°` und anschließend das Ziel. Dadurch kann sich die Antenne kurz in Richtung Norden bewegen. Ist Norden selbst das Ziel, wird nur ein weiterer `0°`-Befehl gesendet.
 
-Diese Prüfung läuft im Hintergrund. Die Benutzeroberfläche bleibt während der zwei Sekunden bedienbar. Wird zwischenzeitlich ein neuer Drehbefehl ausgelöst, ersetzt er die noch ausstehende Prüfung des vorherigen Befehls.
+Bei fehlenden oder veralteten Rückmeldungen bleibt die Wiederholung aus. Eine gemeldete Bewegung, ein neuer Fahrbefehl oder ein Stopp hebt die ausstehende Prüfung auf.
 
 ### Was bestätigt die Positionsanzeige?
 

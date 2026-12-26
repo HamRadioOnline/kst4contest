@@ -35,6 +35,23 @@ class StationTabStateTest(@param:TempDir private val tempDir: Path) {
     }
 
     @Test
+    fun `SPID modes are staged independently and do not restart either rotator`() {
+        val s = Session()
+        s.state.stn_pstRotatorSpidRetryEnabled = true
+        assertFalse(s.prefs.isStn_pstRotatorSpidRetryEnabled())
+        assertTrue(s.draft.apply().isClean)
+        assertTrue(s.prefs.isStn_pstRotatorSpidRetryEnabled())
+        assertFalse(s.prefs.isStn_pstRotator2SpidRetryEnabled())
+
+        s.state.stn_pstRotatorSpidRetryEnabled = false
+        s.state.stn_pstRotator2SpidRetryEnabled = true
+        assertTrue(s.draft.apply().isClean)
+        assertFalse(s.prefs.isStn_pstRotatorSpidRetryEnabled())
+        assertTrue(s.prefs.isStn_pstRotator2SpidRetryEnabled())
+        assertTrue(s.secondRotatorCalls.isEmpty())
+    }
+
+    @Test
     fun `rotator 2 settings restart it once per apply however many changed`() {
         val s = Session()
 

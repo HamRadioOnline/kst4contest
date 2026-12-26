@@ -182,6 +182,10 @@ class StationTabState(
         { prefs.isStn_pstRotatorEnabled() },
     ) { prefs.setStn_pstRotatorEnabled(it) }
 
+    var stn_pstRotatorSpidRetryEnabled: Boolean by draft.setting(
+        { prefs.isStn_pstRotatorSpidRetryEnabled() },
+    ) { prefs.setStn_pstRotatorSpidRetryEnabled(it) }
+
     var stn_useQtfFilterDirectionAsAntennaHeading: Boolean by draft.setting(
         { prefs.isStn_useQtfFilterDirectionAsAntennaHeading() },
     ) { prefs.setStn_useQtfFilterDirectionAsAntennaHeading(it) }
@@ -205,6 +209,10 @@ class StationTabState(
         effectKey = SECOND_ROTATOR,
         effect = { applySecondRotator() },
     ) { prefs.setStn_pstRotator2Enabled(it) }
+
+    var stn_pstRotator2SpidRetryEnabled: Boolean by draft.setting(
+        { prefs.isStn_pstRotator2SpidRetryEnabled() },
+    ) { prefs.setStn_pstRotator2SpidRetryEnabled(it) }
 
     var stn_pstRotator2Host: String by draft.setting(
         { prefs.getStn_pstRotator2Host() },
