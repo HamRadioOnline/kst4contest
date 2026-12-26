@@ -58,6 +58,8 @@ Both indicators flash for approximately twelve seconds and then disappear. Their
 
 The PM window shows private messages addressed to the local login callsign and the corresponding outgoing replies.
 
+The PM window also shows personal notices from `ON4KST` (`sysop`), such as a request to check your email address. KST4Contest keeps these notices silent and never replies to them, even when automatic replies are enabled.
+
 Messages not sent by the local station are also shown when their text contains the configured local login callsign, ignoring letter case. This applies to public messages addressed to `ALL` and to directed messages between other chat participants. The informal description **“gossip detection”** is particularly apt for the latter case.
 
 The actual receiver, message text, chat category and routing remain unchanged. The message merely gains an additional representation in the PM window.

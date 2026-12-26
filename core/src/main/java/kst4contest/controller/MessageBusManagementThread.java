@@ -725,16 +725,26 @@ public class MessageBusManagementThread extends Thread {
 		newMessageArrived.setMessageSenderName(fields[4]);
 		newMessageArrived.setMessageText(fields[6]);
 
-		if (fields[3].equals("SERVER")) {
+		boolean personalNotice = InboundChatFrame.isPersonalSysopNotice(fields, prefs.getStn_loginCallSign());
+		if (personalNotice || fields[3].equals("SERVER")) {
 			ChatMember dummy = new ChatMember();
 			if (live) {
 				dummy.setAirPlaneReflectInfo(new AirPlaneReflectionInfo());
 			}
-			dummy.setCallSign("SERVER");
+			dummy.setCallSign(fields[3]);
 			dummy.setName("Sysop");
 			newMessageArrived.setSender(dummy);
 			newMessageArrived.setChatCategory(util_getChatCategoryByCategoryNrString(fields[1]));
 			dummy.setChatCategory(util_getChatCategoryByCategoryNrString(fields[1]));
+
+			if (personalNotice) {
+				// Display the notice as a PM without treating the sysop as a station or replying to it.
+				newMessageArrived.setReceiver(resolveInboundReceiver(fields[5], dummy.getChatCategory()));
+				newMessageArrived.setMessageDirectedToMe(true);
+				newMessageArrived.setMessageDirectedToCommunity(false);
+				this.client.publishChatMessage(newMessageArrived);
+				return;
+			}
 
 		} else {
 
