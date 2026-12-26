@@ -344,6 +344,14 @@ public class ChatController implements ThreadStatusCallback {
 			() -> chatPreferences.isStn_pstRotator2SpidRetryEnabled(),
 			azimuth -> runOnUi(() -> chatPreferences.getActualQTF2().set(azimuth)));
 
+	/** Read only live hardware feedback. A profile default or a manual QTF is not a rotor report. */
+	public Double filterHeading(RadioSlot slot) {
+		if (slot == RadioSlot.SECOND) {
+			return secondRotatorWanted(chatPreferences) ? rotator2.filterHeading() : null;
+		}
+		return chatPreferences.isStn_pstRotatorEnabled() ? rotator1.filterHeading() : null;
+	}
+
 	/** Test seam: the rotator of radio 2. */
 	RotatorControl secondRotator() {
 		return rotator2;

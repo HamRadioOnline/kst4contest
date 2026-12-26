@@ -99,7 +99,7 @@ Trage den vollständigen horizontalen Öffnungswinkel der eigenen Antenne in Gra
 
 Der Wert wird an mehreren Stellen verwendet:
 
-- für den QTF-Filter der Benutzerliste,
+- für **Auto QTF 1** und **Auto QTF 2** in der Benutzerliste. Die Richtungstasten verwenden jeweils 45°, die manuelle Gradangabe die gewählte Filterbreite,
 - für die Darstellung des eigenen Antennenkorridors,
 - als angenommener Öffnungswinkel einer fremden Station bei der [Herleitung von Richtungsgelegenheiten](de-Funktionen#richtungsgelegenheiten-aus-gerichteten-nachrichten).
 
@@ -259,7 +259,7 @@ Mit der Option **SO2R: zwei Geräte getrennt führen (Gerät 2 schreibt SECONDQR
 - **Win-Test:** Hier gibt es kein `RadioNr`, deshalb wird je Gerät ein Stationsname eingetragen, zum Beispiel `STN1` für Gerät 1 im bisherigen Stationsfilter und `STN2` im Feld **Win-Test-Stationsname von Gerät 2**. Das Feld ist ohne SO2R ausgegraut.
 - **Zweiter PSTRotator:** Nach **Apply** erscheint im Reiter **Station** der Abschnitt **PSTRotator 2 (SO2R)** mit Schalter, Host und Port. Die zweite Instanz braucht einen eigenen Port, zum Beispiel `12010`; sie antwortet dann auf `12011`. Derselbe Port wie bei PSTRotator 1 oder ein direkt benachbarter wird beim Übernehmen abgelehnt. Der zweite Rotor startet mit der ON4KST-Sitzung.
 - **Bedienung:** Im Bereich der gewählten Station steht neben **Antenne 1 drehen** nun **Antenne 2 drehen …**, und in der Sendezeile zeigt ein reines Anzeigefeld QTF2 die Richtung der zweiten Antenne. Der Tooltip von `SECONDQRG` nennt Gerät 2.
-- **QTF-Filter:** Die QTF-Filter der Stationsliste folgen weiterhin Rotor 1.
+- **QTF-Filter:** Mit **Auto QTF 1** oder **Auto QTF 2** wählst du den Rotor für die Stationsliste und den blauen Filtersektor der Karte. Die Auswahl löst keinen Fahrbefehl aus.
 
 Nach Abschluss der Konfiguration **Save Settings** verwenden.
 

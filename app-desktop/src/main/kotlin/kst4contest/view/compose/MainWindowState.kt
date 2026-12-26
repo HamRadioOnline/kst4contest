@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kst4contest.controller.On4KstConnectionState
+import kst4contest.controller.RadioSlot
 import kst4contest.model.ChatPreferences
 import kst4contest.observe.SimpleRoster
 import kst4contest.view.compose.map.MapDisplaySettingsState
@@ -96,6 +97,17 @@ class MainWindowState(
     /** Application callback that rebuilds the controller and Compose station filters. */
     var stationFiltersChanged: (() -> Unit)? = null
 
+    var rotorHeadingProvider: (RadioSlot) -> Double? = { null }
+
+    var firstRotatorEnabled by mutableStateOf(prefs.isStn_pstRotatorEnabled)
+        private set
+
+    internal fun refreshAutoQtf(slot: RadioSlot) {
+        if (stationFilter.updateRotor(slot, rotorHeadingProvider(slot), mapDisplaySettings.antennaBeamWidthDeg)) {
+            stationFiltersChanged?.invoke()
+        }
+    }
+
     /** Debounced persistence hook shared by the main and map windows. */
     var layoutSaveRequested: (() -> Unit)? = null
 
@@ -146,6 +158,8 @@ class MainWindowState(
     /** Refreshes map geometry after the Station settings draft has been applied. */
     fun refreshMapDisplaySettings() {
         mapDisplaySettings.refreshFromPreferences()
+        firstRotatorEnabled = prefs.isStn_pstRotatorEnabled
+        stationFilter.autoRotor?.let(::refreshAutoQtf)
     }
 
     fun requestLayoutSave() {

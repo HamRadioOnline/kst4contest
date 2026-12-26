@@ -330,15 +330,7 @@ object StationMapWindow {
             } else {
                 emptySet()
             }
-            val spatialFilterOverlay = SpatialFilterOverlayState(
-                qtfEnabled = mainWindowState.stationFilter.qtfEnabled,
-                qtfDegrees = mainWindowState.stationFilter.qtfDegrees,
-                beamWidthDeg = antennaBeamWidthDeg,
-                minQrbEnabled = mainWindowState.stationFilter.minQrbEnabled,
-                minQrbKm = mainWindowState.stationFilter.minQrbKm,
-                maxQrbEnabled = mainWindowState.stationFilter.maxQrbEnabled,
-                maxQrbKm = mainWindowState.stationFilter.maxQrbKm,
-            )
+            val spatialFilterOverlay = mainWindowState.stationFilter.spatialOverlay()
             val mapHome = remember(ownLocator6) { homePosition(ownLocator6) }
             val showAntennaOverlay = isAntennaSectorDrawable(
                 mapHome,

@@ -99,7 +99,7 @@ Enter the complete horizontal beamwidth of the local antenna in degrees. KST4Con
 
 The value is used for:
 
-- the QTF filter in the user list;
+- **Auto QTF 1** and **Auto QTF 2** in the user list. Compass buttons use 45° each and manual entry uses the selected sector width.
 - the display of the local antenna corridor; and
 - the assumed beamwidth of a remote station when [deriving directional opportunities](en-Features#directional-opportunities-from-directed-messages).
 
@@ -311,7 +311,7 @@ The option **SO2R: keep two radios apart (radio 2 writes SECONDQRG)** makes KST4
 - **Win-Test:** there is no `RadioNr` here, so one station name per radio is entered, for example `STN1` for radio 1 in the existing station filter and `STN2` in the field **Win-Test station name of radio 2**. The field is greyed out without SO2R.
 - **Second PSTRotator:** after **Apply**, the **Station** tab shows the section **PSTRotator 2 (SO2R)** with a switch, host and port. The second instance needs its own port, for example `12010`; it answers on `12011`. The same port as PSTRotator 1, or one next to it, is refused on Apply. The second rotator starts with the ON4KST session.
 - **Operation:** the selected-station panel gets **Turn ant2 to ...** next to **Turn ant1**, and the send line shows a display-only QTF2 field for the second antenna. The tooltip of `SECONDQRG` names radio 2.
-- **QTF filters:** the QTF filters of the station list still follow rotator 1.
+- **QTF filters:** Use **Auto QTF 1** or **Auto QTF 2** to select the rotator for the station list and the blue map filter sector. Selecting a source does not send a turn command.
 
 Click **Save Settings** after completing the configuration.
 

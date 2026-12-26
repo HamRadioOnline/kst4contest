@@ -9,7 +9,8 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
-import kst4contest.locatorUtils.DirectionUtils
+import kst4contest.view.compose.QtfSector
+import kst4contest.view.compose.StationFilterState
 import kst4contest.view.map.MapViewport
 import kst4contest.view.map.PathGeometryUtils
 import kotlin.math.ceil
@@ -24,8 +25,11 @@ data class SpatialFilterOverlayState(
     val maxQrbEnabled: Boolean,
     val maxQrbKm: Double,
 ) {
+    val hasSector: Boolean
+        get() = qtfEnabled && beamWidthDeg != 360.0
+
     val isActive: Boolean
-        get() = qtfEnabled || minQrbEnabled || maxQrbEnabled
+        get() = hasSector || minQrbEnabled || maxQrbEnabled
 
     val hasEmptyDistanceRange: Boolean
         get() = minQrbEnabled && maxQrbEnabled && minQrbKm >= maxQrbKm
@@ -42,7 +46,7 @@ data class SpatialFilterOverlayState(
             if (minQrbEnabled && !maxQrbEnabled) return true
             if (minQrbEnabled && minQrbKm > 0.0) return true
             if (maxQrbEnabled && maxQrbKm > 0.0) return true
-            return qtfEnabled && !maxQrbEnabled
+            return hasSector && !maxQrbEnabled
         }
 
     /** Mirrors the filter predicate: minimum exclusive, maximum inclusive. */
@@ -50,9 +54,21 @@ data class SpatialFilterOverlayState(
         if (!distanceKm.isFinite() || !bearingDeg.isFinite()) return false
         if (minQrbEnabled && distanceKm <= minQrbKm) return false
         if (maxQrbEnabled && distanceKm > maxQrbKm) return false
-        if (qtfEnabled && !DirectionUtils.isAngleInRange(bearingDeg, qtfDegrees, beamWidthDeg)) return false
-        return true
+        return !hasSector || QtfSector(qtfDegrees, beamWidthDeg).accepts(bearingDeg)
     }
+}
+
+internal fun StationFilterState.spatialOverlay(): SpatialFilterOverlayState {
+    val current = sector
+    return SpatialFilterOverlayState(
+        qtfEnabled = current != null,
+        qtfDegrees = current?.centre ?: Double.NaN,
+        beamWidthDeg = current?.width ?: Double.NaN,
+        minQrbEnabled = minQrbEnabled,
+        minQrbKm = minQrbKm,
+        maxQrbEnabled = maxQrbEnabled,
+        maxQrbKm = maxQrbKm,
+    )
 }
 
 internal fun DrawScope.drawSpatialFilterOverlay(
@@ -68,7 +84,7 @@ internal fun DrawScope.drawSpatialFilterOverlay(
 
     val fillColor = if (darkMode) FILTER_FILL_DARK else FILTER_FILL_LIGHT
     val lineColor = spatialFilterOverlayLineColor(darkMode)
-    val angular = state.qtfEnabled && state.beamWidthDeg.isFinite()
+    val angular = state.hasSector && state.beamWidthDeg.isFinite()
     val validAngularArea = !angular || state.beamWidthDeg > 0.0 && state.beamWidthDeg < 360.0
     val visibleRadius = visibleRadiusKm(viewport, homeLatitudeDeg, homeLongitudeDeg)
     val outerRadius = if (state.maxQrbEnabled) state.maxQrbKm else visibleRadius

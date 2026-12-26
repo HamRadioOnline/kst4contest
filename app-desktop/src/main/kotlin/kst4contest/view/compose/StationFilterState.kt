@@ -1,6 +1,9 @@
 package kst4contest.view.compose
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import kst4contest.controller.RadioSlot
+import kst4contest.locatorUtils.DirectionUtils
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -50,6 +53,15 @@ internal fun parseQrbKm(text: String): Double? =
 internal fun parseQtfDegrees(text: String): Double? =
     text.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..360.0 }
 
+internal const val COMPASS_WIDTH = 45.0
+
+/** Total sector width in degrees. A full circle has no direction boundary. */
+internal data class QtfSector(val centre: Double, val width: Double) {
+    fun accepts(degrees: Double?): Boolean =
+        degrees != null && degrees.isFinite() &&
+            (width == 360.0 || DirectionUtils.isAngleInRange(degrees, centre, width))
+}
+
 /** The bands the "hide worked" row offers, under the labels the bar shows. */
 enum class WorkedBandFilter(val label: String, val filter: StationFilter, val modelBand: kst4contest.model.Band) {
     B_50("50", StationFilter.HIDE_WORKED_50, kst4contest.model.Band.B_50),
@@ -66,9 +78,8 @@ enum class WorkedBandFilter(val label: String, val filter: StationFilter, val mo
 
 /**
  * The eight bearing buttons, with the degrees each writes into the QTF field.
- *
- * They were one ToggleGroup, so only one can be picked, and picking one filters
- * nothing by itself — it sets a bearing the QTF filter uses once that is switched on.
+ * Eight adjacent sectors, independent of the antenna pattern. Their shared
+ * boundaries are inclusive so that there are no gaps between compass buttons.
  */
 enum class Bearing(val degrees: Double) {
     N(0.0), NE(45.0), E(90.0), SE(135.0), S(180.0), SW(225.0), W(270.0), NW(315.0)
@@ -129,11 +140,66 @@ class StationFilterState {
 
     var qtfEnabled: Boolean
         get() = isOn(StationFilter.QTF)
-        set(value) = switch(StationFilter.QTF, value)
+        set(value) {
+            switch(StationFilter.QTF, value)
+            if (!value) {
+                autoRotor = null
+                bearing = null
+                rotorSector = null
+            }
+        }
 
     var qtfDegrees: Double by mutableStateOf(0.0)
-
     var bearing: Bearing? by mutableStateOf(null)
+    var manualWidth: Double by mutableStateOf(COMPASS_WIDTH)
+        private set
+    var autoRotor: RadioSlot? by mutableStateOf(null)
+        private set
+    private var rotorSector: QtfSector? by mutableStateOf(null)
+
+    internal val sector: QtfSector? by derivedStateOf {
+        when {
+            !qtfEnabled -> null
+            autoRotor != null -> rotorSector
+            else -> QtfSector(qtfDegrees, if (bearing == null) manualWidth else COMPASS_WIDTH)
+        }
+    }
+
+    fun acceptsQtf(degrees: Double?): Boolean = sector?.accepts(degrees) ?: true
+
+    /** A lost report suspends only the direction predicate. Ignore late replies from a previous slot. */
+    internal fun updateRotor(slot: RadioSlot, heading: Double?, beamWidth: Double): Boolean {
+        if (slot != autoRotor) return false
+        val next = if (heading != null && heading in 0.0..360.0 && beamWidth > 0.0 && beamWidth <= 360.0) {
+            QtfSector(heading, beamWidth)
+        } else null
+        if (rotorSector == next) return false
+        rotorSector = next
+        return true
+    }
+
+    fun enterDirection(degrees: Double) {
+        autoRotor = null
+        rotorSector = null
+        bearing = null
+        qtfDegrees = degrees
+    }
+
+    fun setManualSectorWidth(width: Double) {
+        if (width > 0.0 && width <= 360.0 && autoRotor == null) {
+            bearing = null
+            manualWidth = width
+        }
+    }
+
+    /** Changing radios must never display the other antenna's last position. */
+    fun toggleAuto(slot: RadioSlot) {
+        val enable = autoRotor != slot
+        bearing = null
+        rotorSector = null
+        autoRotor = if (enable) slot else null
+        qtfEnabled = enable
+    }
 
     /**
      * Colours the locator cell by grid status. **Not a filter** — the JavaFX toggle
@@ -189,6 +255,8 @@ class StationFilterState {
     /** Picks one bearing and writes its degrees, or deselects if already selected.
      * Mirrors JavaFX ToggleGroup behavior which also toggles the QTF filter checkbox. */
     fun toggleBearing(direction: Bearing) {
+        autoRotor = null
+        rotorSector = null
         if (bearing == direction) {
             bearing = null
             qtfEnabled = false
@@ -204,6 +272,8 @@ class StationFilterState {
     }
 
     fun reset() {
+        qtfEnabled = false
+        manualWidth = COMPASS_WIDTH
         switched.clear()
         searchText = ""
         qtfDegrees = 0.0

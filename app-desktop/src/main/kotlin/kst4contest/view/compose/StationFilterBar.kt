@@ -14,6 +14,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import kst4contest.controller.RadioSlot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -49,6 +55,8 @@ fun StationFilterBar(
     collapsed: Boolean = false,
     onToggleCollapsed: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    firstRotatorEnabled: Boolean = false,
+    secondRotatorEnabled: Boolean = false,
 ) {
     val strings = LocalStrings.current
 
@@ -192,28 +200,49 @@ fun StationFilterBar(
                             },
                         )
                         Text(strings.filterShowOnlyQtf, style = compactControlTextStyle())
-                        CompactTextField(
-                            value = if (filters.qtfDegrees.rem(1) == 0.0) {
-                                filters.qtfDegrees.toInt().toString()
-                            } else {
-                                filters.qtfDegrees.toString()
-                            },
-                            onValueChange = {
-                                val parsed = parseQtfDegrees(it)
-                                if (parsed != null) {
-                                    filters.qtfDegrees = parsed
-                                    filters.bearing = null
-                                    onQtfDirectionChanged(parsed)
-                                    if (filters.qtfEnabled) onChanged()
-                                } else if (it.isEmpty()) {
-                                    filters.qtfDegrees = 0.0
-                                    filters.bearing = null
-                                    if (filters.qtfEnabled) onChanged()
-                                }
-                            },
-                            modifier = Modifier.width(50.dp),
-                        )
-                        Text("± BW/2", style = compactControlTextStyle())
+                        if (filters.autoRotor == null) {
+                            AngleField(filters.qtfDegrees, allowZero = true) { degrees ->
+                                filters.enterDirection(degrees)
+                                onQtfDirectionChanged(degrees)
+                                if (filters.qtfEnabled) onChanged()
+                            }
+                        } else {
+                            val current = filters.sector
+                            Text(
+                                if (current == null) strings.filterWaitingForRotor
+                                else "${current.centre.angleText()}°",
+                                style = compactControlTextStyle(),
+                            )
+                        }
+                    }
+                    val auto = filters.autoRotor
+                    if (auto == null) {
+                        FilterGroup {
+                            Text(strings.filterSectorWidth, style = compactControlTextStyle())
+                            AngleField(
+                                if (filters.bearing != null) COMPASS_WIDTH else filters.manualWidth,
+                                allowZero = false,
+                            ) { width ->
+                                filters.setManualSectorWidth(width)
+                                if (filters.qtfEnabled) onChanged()
+                            }
+                        }
+                    } else {
+                        filters.sector?.let {
+                            Text("${strings.filterSectorWidth} ${it.width.angleText()}", style = compactControlTextStyle())
+                        }
+                    }
+                    if (firstRotatorEnabled || auto == RadioSlot.FIRST) {
+                        FilterButton(strings.filterAutoQtf1, on = auto == RadioSlot.FIRST) {
+                            filters.toggleAuto(RadioSlot.FIRST)
+                            onChanged()
+                        }
+                    }
+                    if (secondRotatorEnabled || auto == RadioSlot.SECOND) {
+                        FilterButton(strings.filterAutoQtf2, on = auto == RadioSlot.SECOND) {
+                            filters.toggleAuto(RadioSlot.SECOND)
+                            onChanged()
+                        }
                     }
 
                     FlowRow(
@@ -323,6 +352,31 @@ private fun FilterButton(
         modifier = modifier,
         horizontalPadding = horizontalPadding,
         onClick = onClick,
+    )
+}
+
+private fun Double.angleText(): String = toString().removeSuffix(".0")
+
+/** Preserve a decimal separator or empty field during editing without filtering on incomplete text. */
+@Composable
+private fun AngleField(value: Double, allowZero: Boolean, commit: (Double) -> Unit) {
+    var draft by remember(value) { mutableStateOf<String?>(null) }
+    CompactTextField(
+        value = draft ?: value.angleText(),
+        onValueChange = { input ->
+            val degrees = parseQtfDegrees(input.replace(',', '.'))
+            if (input.isEmpty() || input == "." || input == ",") {
+                draft = input
+            } else if (degrees != null) {
+                if (allowZero || degrees > 0) {
+                    draft = input
+                    commit(degrees)
+                } else if (input == "0" || input == "0." || input == "0,") {
+                    draft = input
+                }
+            }
+        },
+        modifier = Modifier.width(54.dp).onFocusChanged { if (!it.isFocused) draft = null },
     )
 }
 
