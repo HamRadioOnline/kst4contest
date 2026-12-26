@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.input.TextFieldValue
+import kst4contest.controller.RadioSlot
 import kst4contest.locatorUtils.Location
 import kst4contest.model.Band
 import kst4contest.model.ChatCategory
@@ -525,6 +526,51 @@ class StationMapWindowScreenTest {
         waitForIdle()
         assertEquals(false, prefs.isGUIstationMapAlwaysOnTop)
         assertEquals(listOf(true, false), applied)
+    }
+
+    @Test
+    fun autoQtfUsesOnlyLiveRotorTwoAndNeverMovesTheMap() = runComposeUiTest {
+        val prefs = prefs().apply {
+            stn_antennaBeamWidthDeg = 12.0
+            actualQTF.set(123.0)
+        }
+        val state = windowState(prefs)
+        var reports: Double? = null
+        state.rotorHeadingProvider = { slot ->
+            assertEquals(RadioSlot.SECOND, slot)
+            reports
+        }
+        var changes = 0
+        state.stationFiltersChanged = { changes++ }
+        val map = mapLookingAt("JO50JP", zoom = 9f)
+        show(state, emptyList(), map)
+        val start = Triple(map.zoom, map.centerLat, map.centerLon)
+        runOnIdle {
+            state.stationFilter.toggleAuto(RadioSlot.SECOND)
+            state.refreshAutoQtf(RadioSlot.SECOND)
+        }
+        onNodeWithText("Active filters").assertDoesNotExist()
+        runOnIdle {
+            reports = 355.0
+            state.refreshAutoQtf(RadioSlot.SECOND)
+            state.refreshAutoQtf(RadioSlot.SECOND)
+            assertEquals(1, changes)
+            assertTrue(state.stationFilter.acceptsQtf(1.0))
+            assertEquals(false, state.stationFilter.acceptsQtf(2.0))
+        }
+        onNodeWithText("Active filters").assertExists()
+        runOnIdle {
+            prefs.stn_antennaBeamWidthDeg = 20.0
+            state.refreshMapDisplaySettings()
+            assertTrue(state.stationFilter.acceptsQtf(2.0))
+            reports = null
+            state.refreshAutoQtf(RadioSlot.SECOND)
+        }
+        onNodeWithText("Active filters").assertDoesNotExist()
+        assertEquals(3, changes)
+        assertEquals(start, Triple(map.zoom, map.centerLat, map.centerLon))
+        assertEquals(123.0, prefs.actualQTF.get())
+        assertTrue(headings.isEmpty() && headings2.isEmpty())
     }
 
     @Test

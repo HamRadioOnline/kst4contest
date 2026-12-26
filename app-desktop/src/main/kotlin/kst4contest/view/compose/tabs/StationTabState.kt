@@ -180,6 +180,8 @@ class StationTabState(
 
     var stn_pstRotatorEnabled: Boolean by draft.setting(
         { prefs.isStn_pstRotatorEnabled() },
+        effectKey = MAP_DISPLAY_SETTINGS,
+        effect = applyMapDisplaySettings,
     ) { prefs.setStn_pstRotatorEnabled(it) }
 
     var stn_pstRotatorSpidRetryEnabled: Boolean by draft.setting(

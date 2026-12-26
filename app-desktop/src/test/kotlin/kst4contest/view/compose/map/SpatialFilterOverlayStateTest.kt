@@ -1,5 +1,7 @@
 package kst4contest.view.compose.map
 
+import kst4contest.view.compose.Bearing
+import kst4contest.view.compose.StationFilterState
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -26,11 +28,35 @@ class SpatialFilterOverlayStateTest {
     }
 
     @Test
-    fun `unusual full-circle beamwidth retains the existing station filter semantics`() {
-        val state = overlay(qtf = true, direction = 0.0, beamWidth = 360.0)
+    fun `a full circle accepts every direction without drawing a false boundary`() {
+        val filters = StationFilterState()
+        filters.qtfEnabled = true
+        filters.setManualSectorWidth(360.0)
+        val state = filters.spatialOverlay()
+        assertFalse(state.hasDrawableGeometry)
+        for (direction in 0..359) assertTrue(state.accepts(300.0, direction.toDouble()))
+        filters.minQrbEnabled = true
+        filters.minQrbKm = 200.0
+        val ring = filters.spatialOverlay()
+        assertTrue(ring.hasDrawableGeometry)
+        assertFalse(ring.hasSector)
+        assertFalse(ring.accepts(200.0, 0.0))
+        assertTrue(ring.accepts(201.0, 0.0))
+    }
 
-        assertTrue(state.accepts(300.0, 180.0))
-        assertFalse(state.accepts(300.0, 0.0))
+    @Test
+    fun `map and list use the same manual and compass sectors`() {
+        val filters = StationFilterState()
+        filters.toggleBearing(Bearing.N)
+        repeat(2) {
+            val overlay = filters.spatialOverlay()
+            for (i in 0..3599) {
+                val angle = i / 10.0
+                assertTrue(filters.acceptsQtf(angle) == overlay.accepts(100.0, angle))
+            }
+            filters.enterDirection(2.0)
+            filters.setManualSectorWidth(14.5)
+        }
     }
 
     @Test

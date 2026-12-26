@@ -34,7 +34,8 @@ KST4Contest therefore allows spatial, operating and propagation-related conditio
 
 ### Spatial filters
 
-- **Show only QTF** keeps stations inside the selected antenna direction and configured beamwidth.
+- **Show only QTF** limits the list to a sector. Each compass button covers 45°. For a custom sector, enter the heading and total width in degrees.
+- **Auto QTF 1** or, with SO2R, **Auto QTF 2** follows the selected rotor using the configured antenna beamwidth. Without a fresh position report the direction filter pauses. Other filters remain active.
 - **Show only QRB [km] <=** limits the list to the entered distance.
 - **Show only QRB [km] >** hides stations up to the entered distance; with both on, the list shows a distance range.
 

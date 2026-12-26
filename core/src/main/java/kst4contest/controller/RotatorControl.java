@@ -127,6 +127,16 @@ public final class RotatorControl {
         return lastReportedAzimuth;
     }
 
+    /** A filter must not hide stations on the basis of a stale or disconnected antenna. */
+    synchronized Double filterHeading() {
+        // Allow three normal two-second poll intervals to cover delayed or lost UDP replies.
+        if (link == null || !Double.isFinite(lastReportedAzimuth)
+                || nanoTime.getAsLong() - lastReportedAt >= TimeUnit.SECONDS.toNanos(6)) {
+            return null;
+        }
+        return lastReportedAzimuth;
+    }
+
     /** Tells the rotor to stop turning; used when the session ends. */
     public synchronized void stopRotation() {
         cancelCheck();

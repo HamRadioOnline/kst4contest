@@ -42,6 +42,25 @@ class RotatorControlTest {
         return control;
     }
 
+    @Test
+    void filterRequiresLiveReportsAndForgetsTheHeadingAfterDisconnect() {
+        RotatorControl control = control();
+        assertNull(control.filterHeading());
+        report(control, 100, 360);
+        millis = 6099;
+        assertEquals(0.0, control.filterHeading());
+        millis = 6100;
+        assertNull(control.filterHeading());
+        assertEquals(0.0, control.lastReportedAzimuth());
+        report(control, 6200, 257.5);
+        assertEquals(257.5, control.filterHeading());
+        control.stop();
+        assertNull(control.filterHeading());
+        control.start();
+        assertNull(control.filterHeading());
+        assertEquals(List.of("stop"), commands);
+    }
+
     private void report(RotatorControl control, long at, double azimuth) {
         millis = at;
         control.onAzimuthUpdate(azimuth);

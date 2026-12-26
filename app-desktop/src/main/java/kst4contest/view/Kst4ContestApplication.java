@@ -3138,10 +3138,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 
 			if (!state.acceptsQrb(member.getQrb())) return false;
 
-			if (state.isOn(kst4contest.view.compose.StationFilter.QTF)) {
-				Double qtf = member.getQTFdirection();
-				if (qtf == null || !kst4contest.locatorUtils.DirectionUtils.isAngleInRange(qtf, state.getQtfDegrees(), chatcontroller.getChatPreferences().getStn_antennaBeamWidthDeg())) return false;
-			}
+			if (!state.acceptsQtf(member.getQTFdirection())) return false;
 
 			if (state.isOn(kst4contest.view.compose.StationFilter.HIDE_INACTIVE)) {
 				long inactiveMinutes = kst4contest.controller.Utils4KST.time_getSecondsBetweenEpochAndNow(member.getActivityTimeLastInEpoch() + "") / 60;
@@ -3802,6 +3799,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 			selectStationInCompose(selectedStation, member, source);
 			return kotlin.Unit.INSTANCE;
 		});
+		composeMainWindowState.setRotorHeadingProvider(chatcontroller::filterHeading);
 		composeMainWindowState.setStationFiltersChanged(() -> {
 			updateComposeFilters();
 			return kotlin.Unit.INSTANCE;

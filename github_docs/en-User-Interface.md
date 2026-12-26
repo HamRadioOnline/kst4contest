@@ -198,7 +198,7 @@ Subtly bordered surfaces group **QRB**, **QTF** including direction buttons, **H
 
 | Control | Effect |
 |---|---|
-| **Show only QTF** | Shows only stations inside the selected antenna direction and configured beamwidth |
+| **Show only QTF** | Limits the station list and map to the selected sector |
 | **Show only QRB [km] <=** | Limits the list to the entered maximum distance |
 | **Show only QRB [km] >** | Hides stations up to the entered minimum distance; together with the maximum it shows a distance range |
 | **Find** | Filters by a complete or partial callsign |
@@ -210,7 +210,15 @@ Subtly bordered surfaces group **QRB**, **QTF** including direction buttons, **H
 | **Tropo >=0dB** | Shows stations with a calculated non-negative SSB margin |
 | **AS next 5m** | Shows stations with a current AirScout window or one expected within the next five minutes |
 
-By default, a valid direct entry in the QTF group or a compass-button click also updates the current local antenna heading. This explicit transfer works whether **Show only QTF** is on or off. Resetting or merely disabling the filter does not change the antenna heading. The profile-specific option **Use QTF filter direction as antenna heading** under **Station → Manual antenna heading** can disable this behaviour. PSTRotator 1 takes temporary priority without changing that saved choice.
+### QTF and sector width
+
+Click **N** through **NW** to activate a 45° sector. **N** covers 337.5° through north to 22.5°, **NE** covers 22.5° to 67.5°. Together the buttons cover all directions even with a 10° antenna beamwidth. Click the same button again to switch off the filter.
+
+For a custom sector enter the direction and the full angle under **Width [°]**. A heading of 350° with a width of 30° covers 335° through 5°. The width must be greater than 0° and at most 360°. A full circle includes all directions. Changing the width leaves the configured antenna beamwidth unchanged. Tick **Show only QTF** if the filter is off.
+
+**Auto QTF 1** follows position reports from PSTRotator 1. With SO2R and the second rotator enabled, select **Auto QTF 2** to follow that rotator instead. Both use the antenna beamwidth configured under **Station**. Before the first valid report or after six seconds without a position, **Waiting for rotor** appears. All directions remain visible until the next report. Other filters still apply. A compass button returns to manual filtering. Automatic updates never turn the antenna or move the map.
+
+By default, a valid direct heading entry or a compass-button click also updates the current local antenna heading. This explicit transfer works whether **Show only QTF** is on or off. Resetting or merely disabling the filter does not change the antenna heading. The profile-specific option **Use QTF filter direction as antenna heading** under **Station → Manual antenna heading** can disable this behaviour. PSTRotator 1 takes temporary priority without changing that saved choice.
 
 The same explicit QTF entry or compass-button click centres an open station map towards the chosen sector without changing its zoom. Restored settings, **Reset filters**, rotor feedback and other background updates do not move the map. This navigation is independent of the optional transfer to the actual antenna heading and never sends a rotor command.
 

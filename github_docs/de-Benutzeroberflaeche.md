@@ -196,7 +196,7 @@ Dezent umrahmte Flächen fassen **QRB**, **QTF** einschließlich Richtungstasten
 
 | Bedienelement | Wirkung |
 |---|---|
-| **Show only QTF** | Zeigt nur Stationen innerhalb der gewählten Antennenrichtung und des konfigurierten Öffnungswinkels |
+| **Nur QTF** | Begrenzt die Stationsliste und die Karte auf den gewählten Sektor |
 | **Show only QRB [km] <=** | Begrenzt die Liste auf die eingetragene maximale Entfernung |
 | **Show only QRB [km] >** | Blendet Stationen bis zur eingetragenen Mindestentfernung aus; zusammen mit dem Höchstwert ergibt sich ein Entfernungsbereich |
 | **Find** | Filtert nach einem vollständigen oder teilweisen Rufzeichen |
@@ -208,7 +208,15 @@ Dezent umrahmte Flächen fassen **QRB**, **QTF** einschließlich Richtungstasten
 | **Tropo >=0dB** | Zeigt Stationen mit einer berechneten, nicht negativen SSB-Marge |
 | **AS next 5m** | Zeigt Stationen mit einem aktuellen oder innerhalb der nächsten fünf Minuten erwarteten AirScout-Fenster |
 
-Standardmäßig aktualisiert eine gültige direkte Eingabe in der QTF-Gruppe oder der Klick auf eine Richtungstaste zugleich die aktuelle eigene Antennenrichtung. Diese ausdrückliche Übernahme funktioniert unabhängig davon, ob **Show only QTF** ein- oder ausgeschaltet ist. Das Zurücksetzen oder bloße Ausschalten des Filters verändert die Antennenrichtung nicht. Im Abschnitt **Station → Manuelle Antennenrichtung** kann das Verhalten mit **QTF-Filterrichtung als eigene Antennenrichtung übernehmen** profilbezogen ausgeschaltet werden. PSTRotator 1 hat vorübergehend Vorrang, ohne diese gespeicherte Auswahl zu verändern.
+### QTF und Sektorbreite
+
+Mit **N** bis **NW** schaltest du den Filter direkt ein. Jede Taste deckt 45° ab. **N** reicht von 337,5° über Norden bis 22,5°, **NE** von 22,5° bis 67,5°. Damit findest du auch bei einer Antenne mit nur 10° Öffnungswinkel jede Richtung. Ein zweiter Klick auf dieselbe Taste schaltet den Filter aus.
+
+Für einen anderen Sektor gibst du die Richtung und unter **Breite [°]** den gesamten Winkel ein. Bei 350° und 30° Breite siehst du Stationen zwischen 335° und 5°. Die Breite darf größer als 0° und höchstens 360° sein. Bei 360° sind alle Richtungen sichtbar. Die Eingabe ändert den konfigurierten Antennenöffnungswinkel nicht. Aktiviere **Nur QTF**, falls der Filter noch ausgeschaltet ist.
+
+**Auto QTF 1** folgt den Positionsmeldungen von PSTRotator 1. Bei SO2R kannst du mit **Auto QTF 2** stattdessen den aktivierten zweiten Rotor wählen. In beiden Fällen gilt der unter **Station** eingestellte Antennenöffnungswinkel. Ohne gültige Meldung oder nach sechs Sekunden ohne neue Position erscheint **Warte auf Rotor**. Bis zur nächsten Meldung bleiben alle Richtungen sichtbar. Die übrigen Filter gelten weiter. Ein Klick auf eine Richtungstaste wechselt zum manuellen Sektor. Die Automatik sendet keine Fahrbefehle und verschiebt die Karte nicht.
+
+Standardmäßig aktualisiert eine gültige direkte Eingabe der Richtung oder der Klick auf eine Richtungstaste zugleich die aktuelle eigene Antennenrichtung. Diese ausdrückliche Übernahme funktioniert unabhängig davon, ob **Nur QTF** ein- oder ausgeschaltet ist. Das Zurücksetzen oder bloße Ausschalten des Filters verändert die Antennenrichtung nicht. Im Abschnitt **Station → Manuelle Antennenrichtung** kann das Verhalten mit **QTF-Filterrichtung als eigene Antennenrichtung übernehmen** profilbezogen ausgeschaltet werden. PSTRotator 1 hat vorübergehend Vorrang, ohne diese gespeicherte Auswahl zu verändern.
 
 Dieselbe ausdrückliche QTF-Eingabe beziehungsweise Richtungstaste zentriert eine geöffnete Stationskarte auf den gewählten Sektor, ohne den Zoom zu verändern. Wiederhergestellte Einstellungen, **Reset filters**, Rotor-Rückmeldungen und andere Hintergrundänderungen bewegen die Karte nicht. Diese Navigation ist von der optionalen Übernahme als tatsächliche Antennenrichtung getrennt und löst keinen Rotorbefehl aus.
 

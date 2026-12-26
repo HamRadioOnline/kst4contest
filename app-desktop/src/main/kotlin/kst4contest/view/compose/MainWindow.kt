@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import kst4contest.view.i18n.LocalStrings
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -66,6 +68,18 @@ fun FrameWindowScope.MainWindow(
             connectionState = state.surroundings.connectionState,
             connectionDetail = state.surroundings.connectionDetail,
         )
+    }
+
+    // Read the local feedback cache only while following a rotor, also with the bar folded.
+    // No requests are sent. An unchanged heading does not rebuild the station table.
+    val slot = state.stationFilter.autoRotor
+    LaunchedEffect(state, slot, state.surroundings.secondAntennaOffered) {
+        if (slot != null) {
+            while (true) {
+                state.refreshAutoQtf(slot)
+                delay(500)
+            }
+        }
     }
 
     val menuRow = remember { MainMenuRowState() }
@@ -267,6 +281,8 @@ private fun StationColumn(
                             onFiltersChanged()
                         },
                         onQtfDirectionChanged = state::applyExplicitQtfFilterDirection,
+                        firstRotatorEnabled = state.firstRotatorEnabled,
+                        secondRotatorEnabled = state.surroundings.secondAntennaOffered,
                         onReset = state::resetStationFilters,
                         collapsed = state.stationFilterCollapsed,
                         onToggleCollapsed = state::toggleStationFilterCollapsed,

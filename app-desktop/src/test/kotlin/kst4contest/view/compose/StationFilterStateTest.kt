@@ -1,5 +1,7 @@
 package kst4contest.view.compose
 
+import kst4contest.controller.RadioSlot
+import kst4contest.view.compose.map.spatialOverlay
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -16,6 +18,92 @@ import org.junit.jupiter.api.Assertions.assertTrue
  * one it does not.
  */
 class StationFilterStateTest {
+    @Test
+    fun `auto follows only the selected radio and preserves unrelated filters without feedback`() {
+        val filters = StationFilterState()
+        filters.minQrbKm = 200.0
+        filters.minQrbEnabled = true
+        filters.hideWorkedAny = true
+        filters.toggleBearing(Bearing.W)
+        filters.toggleAuto(RadioSlot.FIRST)
+        assertNull(filters.bearing)
+        assertTrue(filters.acceptsQtf(null))
+        assertFalse(filters.spatialOverlay().hasSector)
+        assertFalse(filters.acceptsQrb(199.0))
+        assertTrue(filters.updateRotor(RadioSlot.FIRST, 355.0, 20.0))
+        assertFalse(filters.updateRotor(RadioSlot.FIRST, 355.0, 20.0))
+        assertTrue(filters.acceptsQtf(5.0))
+        assertFalse(filters.acceptsQtf(5.1))
+        assertTrue(filters.updateRotor(RadioSlot.FIRST, 355.0, 30.0))
+        assertTrue(filters.acceptsQtf(5.1))
+        filters.toggleAuto(RadioSlot.SECOND)
+        assertNull(filters.sector)
+        assertFalse(filters.updateRotor(RadioSlot.FIRST, 90.0, 30.0))
+        assertTrue(filters.acceptsQtf(200.0))
+        assertTrue(filters.updateRotor(RadioSlot.SECOND, 180.0, 20.0))
+        assertFalse(filters.acceptsQtf(0.0))
+        assertTrue(filters.spatialOverlay().accepts(301.0, 189.0))
+        assertFalse(filters.spatialOverlay().accepts(301.0, 191.0))
+        assertTrue(filters.updateRotor(RadioSlot.SECOND, null, 20.0))
+        assertTrue(filters.acceptsQtf(0.0))
+        assertFalse(filters.spatialOverlay().accepts(199.0, 0.0))
+        assertTrue(filters.hideWorkedAny)
+        assertFalse(filters.updateRotor(RadioSlot.SECOND, Double.NaN, 20.0))
+        assertTrue(filters.updateRotor(RadioSlot.SECOND, 0.0, 20.0))
+        assertFalse(filters.acceptsQtf(180.0))
+        filters.toggleBearing(Bearing.E)
+        assertNull(filters.autoRotor)
+        assertFalse(filters.updateRotor(RadioSlot.SECOND, 230.0, 12.0))
+        assertEquals(90.0, filters.sector?.centre)
+        filters.toggleAuto(RadioSlot.FIRST)
+        filters.reset()
+        assertNull(filters.autoRotor)
+        assertFalse(filters.qtfEnabled)
+    }
+
+
+    @Test
+    fun `compass covers the entire circle even after using a narrow manual sector`() {
+        val filters = StationFilterState()
+        filters.setManualSectorWidth(8.0)
+        val covered = BooleanArray(3600)
+        for (bearing in Bearing.entries) {
+            filters.toggleBearing(bearing)
+            assertEquals(45.0, filters.sector?.width)
+            for (i in covered.indices) {
+                if (filters.acceptsQtf(i / 10.0)) covered[i] = true
+            }
+        }
+        assertTrue(covered.all { it })
+        filters.toggleBearing(Bearing.N)
+        assertTrue(filters.acceptsQtf(337.5))
+        assertTrue(filters.acceptsQtf(22.5))
+        assertFalse(filters.acceptsQtf(22.6))
+        assertFalse(filters.acceptsQtf(null))
+        filters.toggleBearing(Bearing.NE)
+        assertTrue(filters.acceptsQtf(22.5))
+        assertTrue(filters.acceptsQtf(22.6))
+    }
+
+    @Test
+    fun `manual width is the complete angle and never changes the compass step`() {
+        val filters = StationFilterState()
+        filters.toggleBearing(Bearing.W)
+        filters.enterDirection(356.0)
+        filters.setManualSectorWidth(12.0)
+        assertNull(filters.bearing)
+        assertTrue(filters.acceptsQtf(2.0))
+        assertFalse(filters.acceptsQtf(2.1))
+        listOf(-1.0, 0.0, 361.0, Double.NaN, Double.POSITIVE_INFINITY).forEach(filters::setManualSectorWidth)
+        assertEquals(12.0, filters.manualWidth)
+        filters.setManualSectorWidth(360.0)
+        assertTrue(filters.acceptsQtf(0.0))
+        assertTrue(filters.acceptsQtf(356.0))
+        assertTrue(filters.acceptsQtf(176.0))
+        filters.reset()
+        assertTrue(filters.acceptsQtf(null))
+        assertEquals(45.0, filters.manualWidth)
+    }
 
     @Test
     fun `nothing is filtered to begin with`() {

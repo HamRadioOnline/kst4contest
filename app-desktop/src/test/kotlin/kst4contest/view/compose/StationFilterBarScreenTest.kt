@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import kst4contest.controller.RadioSlot
 import kst4contest.model.Band
 import kst4contest.model.ChatPreferences
 import kst4contest.view.compose.ObservedValue
@@ -52,7 +53,7 @@ class StationFilterBarScreenTest(@param:TempDir private val directory: Path) {
         val explicitQtfDirections = mutableListOf<Double>()
     }
 
-    private fun ComposeUiTest.showBar(): Bar {
+    private fun ComposeUiTest.showBar(rotors: Boolean = false): Bar {
         val bar = Bar()
         showTab {
             StationFilterBar(
@@ -61,9 +62,44 @@ class StationFilterBarScreenTest(@param:TempDir private val directory: Path) {
                 reachability = ReachabilityState(EnumSet.of(Band.B_144)),
                 onChanged = { bar.changes++ },
                 onQtfDirectionChanged = { bar.explicitQtfDirections += it },
+                firstRotatorEnabled = rotors,
+                secondRotatorEnabled = rotors,
             )
         }
         return bar
+    }
+
+    @Test
+    fun autoQtfWaitsForItsOwnRadioAndNeverTriggersAManualHeading() = runComposeUiTest {
+        val bar = showBar(rotors = true)
+        onNodeWithText("Auto QTF 1").performClick()
+        onNodeWithText("Waiting for rotor").assertIsDisplayed()
+        runOnIdle { bar.filters.updateRotor(RadioSlot.FIRST, 222.0, 8.0) }
+        onNodeWithText("222°").assertIsDisplayed()
+        onNodeWithText("Auto QTF 2").performClick()
+        onNodeWithText("Waiting for rotor").assertIsDisplayed()
+        runOnIdle { bar.filters.updateRotor(RadioSlot.SECOND, 52.0, 8.0) }
+        onNodeWithText("52°").assertIsDisplayed()
+        assertTrue(bar.explicitQtfDirections.isEmpty())
+        onNodeWithText("Auto QTF 2").performClick()
+        waitForIdle()
+        assertFalse(bar.filters.qtfEnabled)
+        assertTrue(bar.explicitQtfDirections.isEmpty())
+    }
+
+    @Test
+    fun changingTheSectorWidthNeverChangesAntennaHeading() = runComposeUiTest {
+        val bar = showBar()
+        onNodeWithText("N").performClick()
+        type("Width [°]", "12,5")
+        waitForIdle()
+        assertEquals(12.5, bar.filters.sector?.width)
+        assertEquals(listOf(0.0), bar.explicitQtfDirections)
+        onNodeWithText("NE").performClick()
+        fieldBeside("Width [°]").assertTextEquals("45")
+        type("Show only QTF:", "70")
+        fieldBeside("Width [°]").assertTextEquals("12.5")
+        assertEquals(listOf(0.0, 45.0, 70.0), bar.explicitQtfDirections)
     }
 
     @Test
