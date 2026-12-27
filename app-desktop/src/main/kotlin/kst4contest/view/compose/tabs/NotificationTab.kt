@@ -118,6 +118,8 @@ fun NotificationTab(state: NotificationTabState, onRefused: (String) -> Unit) {
             }
         }
 
+        ExternalDxClusterSettingsSection(state)
+
         Form.section(strings.notificationMonitoringSection) {
             DataTable(
                 state = state.monitoredCallSigns,

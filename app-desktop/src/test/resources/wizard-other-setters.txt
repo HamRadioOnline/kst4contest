@@ -7,6 +7,7 @@ setBcn_beaconsEnabledMainCat
 setBcn_beaconsEnabledSecondCat
 setBcn_contestScoreSum
 setChatState
+setExternalDxClusterSettings
 setGUI_darkModeActive
 setGUI_darkModeActiveByDefault
 setGUI_stationFilterCollapsed

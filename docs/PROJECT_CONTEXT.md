@@ -133,6 +133,17 @@ Stable updates are offered, downloaded, verified and started after the user agre
 - Trigger conditions, QRG recognition and normalisation, login, keepalive, multi-client delivery and the local-only trust boundary remain separate from line formatting.
 - Automatic spots are suppressed for stations already worked on the band of the sender's known frequency (`MessageBusManagementThread.isAlreadyWorkedForDxClusterSpot`); when only the global Worked flag exists without any per-band flag (Simplelogfile source), the global flag counts, an unknown band keeps the previous behaviour, and manual spots from the map window and the settings test spot are not affected (#91).
 
+### External DX Cluster client (AP1)
+
+- `service.dxcluster` contains an independent user-side Telnet client, profile/settings model, XML codec and realtime spot parser. The controller supplies the authoritative ON4KST ONLINE state; the client closes or reconnects its socket accordingly and does not participate in chat transport.
+- External configuration is operator-specific in `preferences.xml` under `notifications/externalDxCluster`. It defaults to disabled; one active profile at a time. An optional remembered cluster password is plaintext for Telnet compatibility, never derived from ON4KST credentials. Transcripts are bounded in memory and redacted.
+- Manual public spot submission is explicit, serialized and never retried. A matching spot echo is node feedback, not proof of network-wide distribution.
+- Login acceptance and posting permission are independent: permission starts unknown, explicit server restrictions disable posting, and a matching echo of a deliberate spot confirms the current connection only. Recognized user-generated traffic is processed as data, never as an authentication or permission response; passwords are sent only during the login phase in response to a login password prompt.
+- The desktop DXC status chip opens a resizable, read-only Telnet monitor. Free spots, own spots and selected-station spots use the same editor and capture the target and known explicit QRG choices when opened. Own SO2R QRGs must be deliberately selected if different. For the selected station, the current explicit QRG takes precedence over the latest known QRG per band, ordered by recency; no QRG is inferred from band hints. The public submission path remains independent from local spot generation.
+- External spot payloads follow a separate path from the existing 75-character local formatter. Their unfiltered validated content is queued to the connected loggers with BEL BEL CRLF framing. Logger writers have independent bounded queues; a full queue closes only the affected logger.
+- No local KST4Contest spot, worked-state data or external received spot is published automatically. HRO's separate future ON4KST collector will use the Core/event architecture rather than Desktop client uploads.
+- Public reachability, registration and posting rights are independent. Directory candidates require reachability validation in the deployment environment; no public test spots are part of automated tests.
+
 ### Logging and Worked-state persistence
 
 - The Simplelogfile interpreter reads the selected text file after connection startup and then once per minute using a fixed built-in callsign pattern.

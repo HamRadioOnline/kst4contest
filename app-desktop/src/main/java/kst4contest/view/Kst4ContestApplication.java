@@ -3750,6 +3750,7 @@ public class Kst4ContestApplication implements StatusUpdateListener, SettingsHos
 						}),
 				newJoined,
 				reachability);
+		composeMainWindowState.setExternalDxClusterClient(chatcontroller.getExternalDxClusterClient());
 		composeMainWindowState.getThreadButtons().registerAction(
 				ChatController.BEACON_STATUS_SOURCE,
 				() -> {

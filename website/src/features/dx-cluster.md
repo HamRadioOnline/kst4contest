@@ -26,13 +26,13 @@ related:
 
 ## What kind of DX Cluster is this?
 
-KST4Contest does not connect to a public DX Cluster and does not import external spots.
+KST4Contest provides a local TCP server to which a compatible contest logger can connect as a DX-Cluster client. KST4Contest uses that connection to forward selected information already detected in the ON4KST chat.
 
-Instead, it provides a local TCP server to which a compatible contest logger can connect as a DX-Cluster client. KST4Contest uses that connection to forward selected information already detected in the ON4KST chat.
+The optional external DX Cluster client (AP1) connects to one configured public node while ON4KST is logged in. It forwards valid received realtime spots to the local logger connections and offers an explicit public spot and self-spot action. The existing locally generated spots remain local; they are never automatically sent to a public node.
 
 The purpose is practical: when a station appears to be pointing in the local direction and its QRG is known, the information can appear directly in the logger bandmap. The operator no longer has to read the frequency in the chat, remember it and enter it again in the logger.
 
-That is the entire idea. The function is a bridge between the KST4Contest analysis and the logger, not another source of general DX traffic.
+The local server bridges KST4Contest analysis and the logger. General DX traffic is added only when the optional external connection and forwarding are enabled.
 
 ## Automatic and manual spots
 

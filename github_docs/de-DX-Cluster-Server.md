@@ -6,6 +6,20 @@ Seit Version 1.23 enthält KST4Contest einen lokalen DX-Cluster-Server. Er über
 
 Die Idee dazu stammt von OM0AAO, Viliam Petrik. Vielen Dank!
 
+## Optionaler externer DXCluster-Client (AP1)
+
+Der lokale Server bleibt die Verbindung zum Logger. Im Einstellungsreiter **Notification** kann zusätzlich ein externer DXCluster-Client aktiviert werden. Pro Operator-Profil lassen sich mehrere Ziele mit Host, TCP-Port, Login-Rufzeichen und optionalem Passwort hinterlegen; jeweils ein Profil ist aktiv. Die mitgelieferten Servervorschläge sind keine Garantie für Erreichbarkeit oder Spot-Berechtigung. Einzelne Cluster verlangen hierfür eine separate Registrierung. Die TCP-Erreichbarkeit von EI7SDX unter `shandx.ath.cx:5000` wurde am 27.12.2026 bestätigt; Anmeldung und Spot-Berechtigung sind ungeprüft.
+
+Die externe Verbindung wird nur bei erfolgreicher ON4KST-Anmeldung aufgebaut. Bei aktivierter Funktion zeigt der **DXC**-Chip neben den anderen Statusanzeigen den Verbindungszustand. Ein Klick öffnet den vergrößerbaren Telnet-Monitor mit Verbindungsdetails, RX-/TX-Verlauf in UTC und den Aktionen zum Kopieren, Leeren und automatischen Scrollen des Verlaufs. Die Anzeige bricht lange Zeilen nicht um; beim Kopieren bleiben die vollständigen Zeitstempel erhalten.
+
+Eine erfolgreiche Anmeldung bedeutet nicht zwangsläufig, dass der Nutzer auch Spots absetzen darf. Solange der Node keine Einschränkung meldet oder einen bewusst abgesetzten Spot durch ein Echo bestätigt, ist die Spot-Berechtigung ungeprüft. Meldet der Node eingeschränkte Rechte oder eine erforderliche Registrierung, werden die Spot-Aktionen deaktiviert; empfangene Spots werden weiterhin weitergeleitet. Die Bestätigung gilt nur für die aktuelle Verbindung. Nach einem erneuten Verbindungsaufbau ist die Spot-Berechtigung wieder ungeprüft. KST4Contest erzeugt keine öffentlichen Test-Spots zur Ermittlung der Berechtigung.
+
+Im Monitor stehen **DX-Spot absetzen** und **Self-Spot** zur Verfügung. Beide öffnen denselben Spot-Dialog. Beim Self-Spot werden das eigene Rufzeichen und die bekannten eigenen QRGs übernommen. Eine eindeutige QRG ist vorausgewählt, bei zwei unterschiedlichen SO2R-QRGs muss eine Auswahl getroffen werden. Über **DXC spot** im Bereich der ausgewählten Gegenstation lässt sich die Gegenstation spotten: Ihre aktuelle explizite QRG bzw. die zuletzt bekannte QRG hat Vorrang, weitere bekannte QRGs (je Band die zuletzt bekannte) sind auswählbar. Rufzeichen, vollständige Frequenz in MHz und Kommentar können manuell eingegeben bzw. geändert werden. Ohne bekannte eindeutige QRG bleibt das Frequenzfeld leer. Ist das Posten nicht möglich, sind die Spot-Aktionen deaktiviert. Erst **Öffentlichen Spot senden** überträgt den Spot. Ein Cluster-Echo bestätigt die Rückmeldung des verbundenen Nodes, nicht die Verbreitung im gesamten Cluster-Netz.
+
+Empfangene Echtzeit-Spots werden bei aktivierter Weiterleitung unverändert (abgesehen vom Transport-Framing) an die verbundenen Logger übergeben. Der Logger entscheidet selbst, welche Spots relevant sind. Automatische KST4Contest-Spots und die bisherigen lokalen manuellen Spots werden nicht öffentlich übertragen.
+
+Telnet überträgt Zugangsdaten unverschlüsselt. Das Cluster-Passwort muss getrennt eingegeben werden; es darf mit dem ON4KST-Passwort identisch sein. Nur bei aktivierter Speicherung wird es in der Operator-`preferences.xml` unverschlüsselt hinterlegt. Der begrenzte Telnet-Verlauf ist nur im Speicher verfügbar und maskiert Passwörter; er zeigt auch Registrierungs- und Fehlermeldungen des Servers.
+
 ---
 
 ## Warum überhaupt ein eigener DX-Cluster-Server?

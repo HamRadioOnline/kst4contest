@@ -177,6 +177,7 @@ class MainWindowState(
      * rotator writes the heading, and the frequency follower writes the own QRG.
      */
     val ownQrgMain = ObservedValue(prefs.getMYQRGFirstCat())
+    var externalDxClusterClient: kst4contest.service.dxcluster.ExternalDxClusterClient? = null
     val ownQrgSecond = ObservedValue(prefs.getMYQRGSecondCat())
     val antennaQtf = ObservedValue(prefs.getActualQTF())
     val antennaQtf2 = ObservedValue(prefs.getActualQTF2())

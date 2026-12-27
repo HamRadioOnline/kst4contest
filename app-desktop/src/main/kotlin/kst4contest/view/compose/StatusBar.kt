@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kst4contest.controller.On4KstConnectionState
+import kst4contest.service.dxcluster.ExternalDxClusterClient
+import kst4contest.view.i18n.LocalStrings
 
 /**
  * The status bar along the top of the main window.
@@ -59,6 +61,7 @@ fun StatusBar(
     modifier: Modifier = Modifier,
     /** The update indicator, or null when it is hidden; see [updateIndicatorVisible]. */
     updateNotice: UpdateNotice? = null,
+    extraIndicators: @Composable () -> Unit = {},
 ) {
     FlowRow(
         modifier = modifier.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -75,6 +78,7 @@ fun StatusBar(
 
         threadButtons.buttons.forEach { ThreadStatusButtonView(it) }
 
+        extraIndicators()
         updateNotice?.let { UpdateNoticeView(it) }
     }
 }
@@ -158,6 +162,48 @@ private fun badgeColors(badge: ConnectionBadge): BadgeColors = when (badge) {
     ConnectionBadge.ONLINE -> BadgeColors(Color(0xFF238636), Color(0xFF56D364), Color.White)
     ConnectionBadge.BUSY -> BadgeColors(Color(0xFFFFB300), Color(0xFFFFE082), Color(0xFF1B1B1B))
     ConnectionBadge.OFFLINE -> BadgeColors(Color(0xFFD50000), Color(0xFFFF6B6B), Color.White)
+}
+
+/** A compact, actionable external cluster indicator; receiving alone is not posting permission. */
+internal fun externalDxClusterBadge(state: ExternalDxClusterClient.State): ConnectionBadge = when (state) {
+    ExternalDxClusterClient.State.LOGGED_IN -> ConnectionBadge.ONLINE
+    ExternalDxClusterClient.State.CONNECTING,
+    ExternalDxClusterClient.State.LOGGING_IN,
+    ExternalDxClusterClient.State.RECONNECTING,
+    ExternalDxClusterClient.State.WAITING_FOR_ON4KST,
+    ExternalDxClusterClient.State.RECEIVE_ONLY -> ConnectionBadge.BUSY
+    else -> ConnectionBadge.OFFLINE
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ExternalDxClusterStatusChip(ui: ExternalDxClusterUiState) {
+    if (!ui.enabled) return
+    val strings = LocalStrings.current
+    val statusText = externalDxClusterStatusText(ui.snapshot)
+    val postText = externalDxClusterPostText(ui.snapshot.postState)
+    val tooltip = listOf(strings.externalClusterTitle, statusText, ui.snapshot.detail.orEmpty(), postText)
+        .filter { it.isNotBlank() }.joinToString("\n")
+    val colors = badgeColors(externalDxClusterBadge(ui.snapshot.state))
+    TooltipArea(tooltip = { TooltipCard(tooltip) }) {
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minHeight = 22.dp)
+                .background(colors.background, NOTICE_SHAPE)
+                .border(1.dp, colors.border, NOTICE_SHAPE)
+                .clickable(role = Role.Button, onClick = ui::openMonitor)
+                .padding(NOTICE_PADDING),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "DXC",
+                color = colors.text,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 /**

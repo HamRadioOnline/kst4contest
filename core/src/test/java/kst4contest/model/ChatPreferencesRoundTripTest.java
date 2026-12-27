@@ -3,6 +3,8 @@ package kst4contest.model;
 import kst4contest.observe.MutableValue;
 import kst4contest.observe.ObservableRoster;
 import kst4contest.observe.SimpleValue;
+import kst4contest.service.dxcluster.DxClusterProfile;
+import kst4contest.service.dxcluster.DxClusterSettings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -92,7 +94,10 @@ class ChatPreferencesRoundTripTest {
             Map.entry("setMYQRGSecondCat", "432.321.00"),
             Map.entry("setAirScout_asBandString", "4320000"),
             // Defaults to NaN ("elevation model decides"), and NaN + 7.5 is still NaN.
-            Map.entry("setStn_pathAnalysisOwnHeightAslMeters", 312.5)
+            Map.entry("setStn_pathAnalysisOwnHeightAslMeters", 312.5),
+            Map.entry("setExternalDxClusterSettings", new DxClusterSettings(true, false, false,
+                    "test", List.of(new DxClusterProfile("test", "Test cluster", "localhost",
+                    7300, "DL1ABC", "remembered-cluster-test-password", true))))
     );
 
     @TempDir
@@ -218,6 +223,7 @@ class ChatPreferencesRoundTripTest {
         assertEquals("JO31AA", legacy.getStn_loginLocatorMainCat());
         assertEquals(3, legacy.getLoginChatCategoryMain().getCategoryNumber());
         assertEquals(8123, legacy.getNotify_dxclusterServerPort());
+        assertEquals(DxClusterSettings.defaults(), legacy.getExternalDxClusterSettings());
         assertTrue(legacy.isStn_useQtfFilterDirectionAsAntennaHeading());
         assertTrue(legacy.isQtfFilterDirectionAsAntennaHeadingEnabled());
         // A tag that is missing keeps the compiled-in default.
@@ -239,6 +245,21 @@ class ChatPreferencesRoundTripTest {
         ChatPreferences restored = new ChatPreferences(file);
         assertTrue(restored.readPreferencesFromXmlFile());
         assertFalse(restored.isNotify_checkForUpdatesOnStart());
+    }
+
+    @Test
+    void nonRememberedClusterPasswordIsNotWrittenToOperatorPreferences() throws IOException {
+        Path file = temporaryDirectory.resolve("external-cluster.xml");
+        ChatPreferences prefs = new ChatPreferences(file);
+        DxClusterProfile profile = new DxClusterProfile("test", "Test cluster", "localhost",
+                7300, "DL1ABC", "session-only-cluster-secret", false);
+        prefs.setExternalDxClusterSettings(new DxClusterSettings(true, true, true, profile.getId(), List.of(profile)));
+        assertTrue(prefs.writePreferencesToXmlFile());
+        assertFalse(Files.readString(file).contains("session-only-cluster-secret"));
+        ChatPreferences restored = new ChatPreferences(file);
+        assertTrue(restored.readPreferencesFromXmlFile());
+        assertEquals("", restored.getExternalDxClusterSettings().getActiveProfile().getPassword());
+        assertTrue(restored.getExternalDxClusterSettings().isEnabled());
     }
 
     @Test

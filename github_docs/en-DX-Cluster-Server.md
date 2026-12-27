@@ -6,6 +6,20 @@ Since version 1.23, KST4Contest has included a local DX Cluster server. It forwa
 
 The idea came from OM0AAO, Viliam Petrik. Thank you!
 
+## Optional external DX Cluster client (AP1)
+
+The local server remains the logger connection. The **Notification** settings tab also offers an optional external DX Cluster client. Each operator can configure several targets with a host, TCP port, login callsign and optional password. One target is active at a time. The supplied server suggestions do not guarantee reachability or posting permission; some nodes require separate registration. TCP reachability of EI7SDX at `shandx.ath.cx:5000` was confirmed on 27 December 2026; login and posting permission remain unverified.
+
+The external connection is established only while ON4KST is logged in. When enabled, the **DXC** chip alongside the other status indicators shows the connection state. Click it to open the resizable Telnet monitor with connection details, RX/TX history in UTC and controls for copying, clearing and following the history. Long lines do not wrap; copying retains the full timestamps.
+
+An accepted login does not necessarily permit posting. Until the node indicates a restriction or confirms an explicitly submitted spot by echoing it, posting rights are unverified. If a node indicates receive-only access or required registration, posting is disabled but received spots continue to be forwarded. A confirmed spot establishes feedback for that connection only; after reconnecting, posting rights are unverified again. KST4Contest does not publish test spots to determine permissions.
+
+The monitor provides **Post DX spot** and **Self-spot**, both of which open the same spot editor. Self-spot inserts the operator's callsign and offers the known own QRGs. A unique QRG is preselected; two different SO2R QRGs require a deliberate selection. **DXC spot** in the selected station's **Look up and show** group opens the editor for that station, with its current explicit QRG or most recently known QRG preselected and the other known QRGs (the latest per band) available to select. The callsign, full frequency in MHz and comment can be edited manually. Without a known unambiguous QRG, the frequency field remains empty. Spot actions are disabled when posting is unavailable. Only **Send public spot** submits it. A cluster echo confirms feedback from the connected node, not distribution across the entire cluster network.
+
+When forwarding is enabled, received realtime spots are passed to connected loggers without altering their content apart from transport framing. The logger decides which spots are relevant. Automatically generated and existing local manual KST4Contest spots are never submitted to the public network.
+
+Telnet transmits credentials without encryption. Enter the cluster password separately; it may be identical to the ON4KST password. It is persisted unencrypted in the operator's `preferences.xml` only if remembering it is enabled. The bounded Telnet transcript is held in memory and masks passwords, while displaying server registration and error messages.
+
 ---
 
 ## Why Use a Local DX Cluster Server?
