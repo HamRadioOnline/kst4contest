@@ -34,6 +34,8 @@ import org.xml.sax.SAXException;
 import kst4contest.observe.MutableValue;
 import kst4contest.observe.SimpleRoster;
 import kst4contest.observe.SimpleValue;
+import kst4contest.service.dxcluster.DxClusterSettings;
+import kst4contest.service.dxcluster.DxClusterSettingsXml;
 
 /**
  * refactored version if ChatPreferences
@@ -337,6 +339,7 @@ public class ChatPreferences {
 
 	//DXCluster section
 	boolean notify_dxClusterServerEnabled = true;
+	private volatile DxClusterSettings externalDxClusterSettings = DxClusterSettings.defaults();
 	int notify_dxclusterServerPort = 8000; //default 8000 like db0sue.de
 	MutableValue<String> notify_optionalFrequencyPrefix = new SimpleValue<>("144");
 
@@ -1042,6 +1045,14 @@ public class ChatPreferences {
 
 	public boolean isNotify_dxClusterServerEnabled() {
 		return notify_dxClusterServerEnabled;
+	}
+
+	public DxClusterSettings getExternalDxClusterSettings() {
+		return externalDxClusterSettings;
+	}
+
+	public void setExternalDxClusterSettings(DxClusterSettings settings) {
+		externalDxClusterSettings = java.util.Objects.requireNonNull(settings);
 	}
 
 	public void setNotify_dxClusterServerEnabled(boolean notify_dxClusterServerEnabled) {
@@ -2156,6 +2167,7 @@ public class ChatPreferences {
 			Element notify_dxClusterServerEnabledToFile = doc.createElement("notify_dxClusterServerEnabled");
 			notify_dxClusterServerEnabledToFile.setTextContent(this.isNotify_dxClusterServerEnabled() + "");
 			notifications.appendChild(notify_dxClusterServerEnabledToFile);
+			DxClusterSettingsXml.append(doc, notifications, externalDxClusterSettings);
 
 			Element notify_DXClusterServerTriggerBearingToFile = doc.createElement("notify_DXClusterServerTriggerBearing");
 			notify_DXClusterServerTriggerBearingToFile.setTextContent(this.isNotify_DXClusterServerTriggerBearing() + "");
@@ -3027,6 +3039,7 @@ public class ChatPreferences {
 			 */
 
 			Element notificationsEl = getFirstElement(doc, "notifications");
+			externalDxClusterSettings = DxClusterSettingsXml.read(notificationsEl);
 			if (notificationsEl != null) {
 				notify_playSimpleSounds = getBoolean(notificationsEl, notify_playSimpleSounds, "notify_SimpleAudioNotificationsEnabled");
 				notify_checkForUpdatesOnStart = getBoolean(notificationsEl, notify_checkForUpdatesOnStart, "notify_checkForUpdatesOnStart");

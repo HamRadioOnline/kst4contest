@@ -12,6 +12,7 @@ import kst4contest.view.compose.EntryRule
 import kst4contest.view.i18n.CurrentStrings
 import kst4contest.view.compose.SettingsDraft
 import kst4contest.view.compose.setting
+import kst4contest.service.dxcluster.DxClusterSettings
 import java.util.Locale
 
 /**
@@ -41,7 +42,17 @@ class NotificationTabState(
     private val monitoredRoster: SimpleRoster<String>,
     private val applyDxClusterServer: () -> Unit,
     private val broadcastTestSpot: (ChatMember) -> String?,
+    private val applyExternalDxCluster: () -> Unit = {},
 ) {
+
+    var externalDxClusterSettings: DxClusterSettings by draft.setting(
+        { prefs.getExternalDxClusterSettings() ?: DxClusterSettings.defaults() },
+        effectKey = "externalDxCluster",
+        effect = { applyExternalDxCluster() },
+    ) { prefs.setExternalDxClusterSettings(it) }
+
+    val externalClusterDefaultCallsign: String
+        get() = prefs.getStn_loginCallSign().orEmpty().replace(Regex("-[0-9]+$"), "")
 
     var notify_playSimpleSounds: Boolean by draft.setting(
         { prefs.isNotify_playSimpleSounds() },

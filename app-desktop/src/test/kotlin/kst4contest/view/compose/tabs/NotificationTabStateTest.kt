@@ -4,6 +4,8 @@ import kst4contest.model.Band
 import kst4contest.model.ChatMember
 import kst4contest.model.ChatPreferences
 import kst4contest.observe.SimpleRoster
+import kst4contest.service.dxcluster.DxClusterProfile
+import kst4contest.service.dxcluster.DxClusterSettings
 import kst4contest.view.compose.ImmediateDraft
 import kst4contest.view.compose.SettingsDraft
 import org.junit.jupiter.api.Test
@@ -26,6 +28,7 @@ class NotificationTabStateTest(@TempDir private val tempDir: Path) {
         val prefs = ChatPreferences(tempDir.resolve("preferences.xml"))
         val monitored = SimpleRoster<String>()
         var serverApplies = 0
+        var clusterClientApplies = 0
         var enabledAtApply: Boolean? = null
         var portAtApply: Int? = null
         var spotSent: ChatMember? = null
@@ -41,6 +44,7 @@ class NotificationTabStateTest(@TempDir private val tempDir: Path) {
                 portAtApply = prefs.getNotify_dxclusterServerPort()
             },
             broadcastTestSpot = { spotSent = it; spotRefusal },
+            applyExternalDxCluster = { clusterClientApplies++ },
         )
     }
 
@@ -83,6 +87,24 @@ class NotificationTabStateTest(@TempDir private val tempDir: Path) {
         assertEquals(1, s.serverApplies, "two restarts in a row can fail on the port")
         assertEquals(true, s.enabledAtApply)
         assertEquals(7300, s.portAtApply, "the server must come up on the new port")
+    }
+
+    @Test
+    fun `external profiles are staged and applied without restarting local server`() {
+        val s = Session(SettingsDraft())
+        val state = s.state()
+        val profile = DxClusterProfile("test", "Test cluster", "localhost", 7300, "DL1ABC", "", false)
+        val config = DxClusterSettings(true, true, true, profile.id, listOf(profile))
+        state.externalDxClusterSettings = config
+        assertFalse(s.prefs.externalDxClusterSettings.isEnabled)
+        assertEquals(0, s.clusterClientApplies)
+        s.draft.discard()
+        assertFalse(state.externalDxClusterSettings.isEnabled)
+        state.externalDxClusterSettings = config
+        s.draft.apply()
+        assertEquals(config, s.prefs.externalDxClusterSettings)
+        assertEquals(1, s.clusterClientApplies)
+        assertEquals(0, s.serverApplies)
     }
 
     @Test

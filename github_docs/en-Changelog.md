@@ -16,6 +16,8 @@ Several operators sharing one computer can now use their own callsigns, locators
 
 ### New
 
+- **External DX Cluster client (AP1):** optional access to a public DX Cluster using separate connection profiles. Received spots can be forwarded to the local loggers. Manual spotting and self-spotting are available while ON4KST is connected. Cluster registration hints and errors can be checked in the Telnet monitor. Automatically generated KST4Contest spots remain local.
+
 - **New user interface:** the interface moved from JavaFX to Compose Multiplatform. All windows — main window, station map, settings, monitor, update window and dialogs — are rebuilt; operation and layout stay as they were. The program no longer needs a JavaFX runtime.
 
 - **German and English:** the interface is available in German and English. The language is chosen on the **GUI** tab under **Language**; the default is the system language. Switching takes effect at once, without a restart. Callsigns and technical abbreviations such as **Call** and **Act** stay untranslated.

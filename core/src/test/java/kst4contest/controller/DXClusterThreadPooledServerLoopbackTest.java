@@ -3,15 +3,19 @@ package kst4contest.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +27,10 @@ import kst4contest.model.ChatMember;
 import kst4contest.model.ChatPreferences;
 import kst4contest.model.ThreadStateMessage;
 import kst4contest.observe.SimpleValue;
+import kst4contest.service.dxcluster.DxClusterProtocol;
+import kst4contest.service.dxcluster.DxClusterProfile;
+import kst4contest.service.dxcluster.DxClusterSettings;
+import kst4contest.service.dxcluster.ExternalDxClusterClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -137,6 +145,53 @@ class DXClusterThreadPooledServerLoopbackTest {
 	void spotWithoutConnectedClientsIsNotDelivered() {
 		assertFalse(server.hasConnectedClients());
 		assertFalse(server.broadcastSingleDXClusterEntryToLoggers(station("OK1ABC", "JO70FD", "144.205")));
+	}
+
+	@Test
+	void remoteSpotPreservesSpotterAndExtendedPayloadForEveryClient() throws Exception {
+		Socket first = connect();
+		Socket second = connect();
+		assertEquals(LOGIN_PROMPT, read(first, LOGIN_PROMPT.length()));
+		assertEquals(LOGIN_PROMPT, read(second, LOGIN_PROMPT.length()));
+		String remote = "DX de G1YBB:    432210.0  DO5AMF/P     CQ UK Activity Contest, extra details 1215Z JO51";
+		server.broadcastExternalSpotToLoggers(DxClusterProtocol.parseSpot(remote));
+		String expected = remote + "\u0007\u0007\r\n";
+		assertEquals(expected, read(first, expected.length()));
+		assertEquals(expected, read(second, expected.length()));
+	}
+
+	@Test
+	void externalReceptionReachesBothLoggersAndLocalSpotsNeverReachExternalNode() throws Exception {
+		Socket first = connect();
+		Socket second = connect();
+		assertEquals(LOGIN_PROMPT, read(first, LOGIN_PROMPT.length()));
+		assertEquals(LOGIN_PROMPT, read(second, LOGIN_PROMPT.length()));
+
+		try (ServerSocket node = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
+				ExternalDxClusterClient external = new ExternalDxClusterClient(server::broadcastExternalSpotToLoggers)) {
+			node.setSoTimeout(3000);
+			DxClusterProfile profile = new DxClusterProfile("test", "Test", "127.0.0.1",
+					node.getLocalPort(), "G1YBB", "", false);
+			external.configure(true, new DxClusterSettings(true, true, false, "test", List.of(profile)));
+			try (Socket peer = node.accept()) {
+				peer.setSoTimeout(3000);
+				peer.getOutputStream().write("login:".getBytes(StandardCharsets.US_ASCII));
+				BufferedReader commands = new BufferedReader(new InputStreamReader(peer.getInputStream(), StandardCharsets.US_ASCII));
+				assertEquals("G1YBB", commands.readLine());
+				String remote = "DX de G1YBB:    432210.0  DO5AMF/P     CQ UK Activity Contest 1215Z JO51";
+				peer.getOutputStream().write(("G1YBB de TEST>\r\n" + remote + "\r\n").getBytes(StandardCharsets.US_ASCII));
+				String framed = remote + "\u0007\u0007\r\n";
+				assertEquals(framed, read(first, framed.length()));
+				assertEquals(framed, read(second, framed.length()));
+				assertTrue(server.broadcastSingleDXClusterEntryToLoggers(station("SP2XYZ", "JO93AB", "432.088")));
+				String local = read(first, SPOT_LENGTH);
+				assertEquals(local, read(second, SPOT_LENGTH));
+				assertTrue(local.startsWith("DX de DL0KST:   432088.0  SP2XYZ "), local);
+				peer.setSoTimeout(500);
+				assertThrows(SocketTimeoutException.class, () -> peer.getInputStream().read(),
+						"Received or locally generated spots must never be automatically submitted to the external node");
+			}
+		}
 	}
 
 	/** A spot that cannot be formatted is rejected, and the client receives nothing. */

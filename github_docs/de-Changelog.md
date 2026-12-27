@@ -16,6 +16,8 @@ Mehrere Operateure an einem Rechner können jetzt eigene Rufzeichen, Locators un
 
 ### Neu
 
+- **Externer DXCluster-Client (AP1):** Optionaler Zugang zu einem öffentlichen DXCluster mit eigenen Verbindungsprofilen. Empfangene Spots können an die lokalen Logger weitergeleitet werden. Manuelles Spotten und Self-Spotting stehen bei einer laufenden ON4KST-Verbindung zur Verfügung. Registrierungshinweise und Fehlermeldungen des Clusters lassen sich im Telnet-Verlauf nachvollziehen. Automatische KST4Contest-Spots bleiben lokal.
+
 - **Neue Oberfläche:** Die Oberfläche ist von JavaFX auf Compose Multiplatform umgestellt. Alle Fenster — Hauptfenster, Stationskarte, Einstellungen, Monitor, Update-Fenster und Dialoge — sind neu aufgebaut; Bedienung und Anordnung bleiben, wie sie waren. Das Programm braucht keine JavaFX-Laufzeit mehr.
 
 - **Deutsch und Englisch:** Die Oberfläche gibt es auf Deutsch und Englisch. Die Sprache wird im Reiter **GUI** unter **Sprache** gewählt; Vorgabe ist die Systemsprache. Der Wechsel wirkt sofort, ohne Neustart. Rufzeichen und Fachkürzel wie **Call** und **Act** bleiben unübersetzt.

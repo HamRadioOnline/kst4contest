@@ -226,6 +226,11 @@ public class ChatController implements ThreadStatusCallback {
 				state.isConnectionAttemptActive()
 						&& state != On4KstConnectionState.ONLINE);
 		setDisconnected(state == On4KstConnectionState.DISCONNECTED);
+		if (chatPreferences != null && chatPreferences.getExternalDxClusterSettings() != null
+				&& externalDxClusterClient != null) {
+			externalDxClusterClient.configure(state == On4KstConnectionState.ONLINE,
+					chatPreferences.getExternalDxClusterSettings());
+		}
 
 		ThreadStateMessage status = new ThreadStateMessage(
 				"ON4KST", state.isConnectionAttemptActive(), detail, critical);
@@ -1664,7 +1669,12 @@ public class ChatController implements ThreadStatusCallback {
 	private ChatController chatController;
 	private MessageBusManagementThread messageProcessor;
 	private ReadUDPbyAirScoutMessageThread airScoutUDPReaderThread;
-	private DXClusterThreadPooledServer dxClusterServer;
+	private volatile DXClusterThreadPooledServer dxClusterServer;
+	private final kst4contest.service.dxcluster.ExternalDxClusterClient externalDxClusterClient =
+			new kst4contest.service.dxcluster.ExternalDxClusterClient(spot -> {
+				DXClusterThreadPooledServer server = dxClusterServer;
+				if (server != null) server.broadcastExternalSpotToLoggers(spot);
+			});
 
 	private PlayAudioUtils playAudioUtils = new PlayAudioUtils();
 
@@ -3422,8 +3432,14 @@ private SimpleRoster<String>
 	}
 
 	public void setChatPreferences(ChatPreferences chatPreferences) {
+		if (this.chatPreferences != null && this.chatPreferences != chatPreferences
+				&& externalDxClusterClient != null) {
+			externalDxClusterClient.configure(false, kst4contest.service.dxcluster.DxClusterSettings.defaults());
+			externalDxClusterClient.clearTranscript();
+		}
 		this.chatPreferences = chatPreferences;
 		beaconSessionState.resetSession(chatPreferences);
+		reconfigureExternalDxCluster();
 	}
 
 	public ChatMember getownChatMemberObject() {
@@ -3469,6 +3485,19 @@ private SimpleRoster<String>
 
 	public DXClusterThreadPooledServer getDxClusterServer() {
 		return dxClusterServer;
+	}
+
+	public kst4contest.service.dxcluster.ExternalDxClusterClient getExternalDxClusterClient() {
+		return externalDxClusterClient;
+	}
+
+	public void reconfigureExternalDxCluster() {
+		if (chatPreferences != null && chatPreferences.getExternalDxClusterSettings() != null
+				&& externalDxClusterClient != null) {
+			externalDxClusterClient.configure(on4KstConnectionManager != null
+							&& getOn4KstConnectionState() == On4KstConnectionState.ONLINE,
+					chatPreferences.getExternalDxClusterSettings());
+		}
 	}
 
 	public synchronized void startDxClusterServerIfEnabled() {

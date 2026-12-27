@@ -83,6 +83,7 @@ fun FrameWindowScope.MainWindow(
     }
 
     val menuRow = remember { MainMenuRowState() }
+    val clusterUi = rememberExternalDxClusterUi(state)
 
     /*
      * The window-wide keys, where JavaFX had them: on the scene. Enter sends and Escape
@@ -135,6 +136,7 @@ fun FrameWindowScope.MainWindow(
                 showConnectionBadge = !PlatformUtils.isMacOs(),
                 modifier = Modifier.fillMaxWidth(),
                 updateNotice = updateNoticeFor(state.surroundings),
+                extraIndicators = { clusterUi?.let { ExternalDxClusterStatusChip(it) } },
             )
 
             HorizontalDivider(thickness = Density.HAIRLINE)
@@ -163,12 +165,14 @@ fun FrameWindowScope.MainWindow(
                             onStationSelected = onStationSelected,
                             onFiltersChanged = onFiltersChanged,
                             onShowMorePriorities = onShowMorePriorities,
+                            clusterUi = clusterUi,
                         )
                     },
                 ),
             )
         }
     }
+    clusterUi?.let { ExternalDxClusterDialogs(it) }
 }
 
 /**
@@ -261,6 +265,7 @@ private fun StationColumn(
     onStationSelected: (ChatMember) -> Unit,
     onFiltersChanged: () -> Unit,
     onShowMorePriorities: () -> Unit,
+    clusterUi: ExternalDxClusterUiState?,
 ) {
     val stationContextMenu = remember(state) {
         StationContextMenuState(state::selectStation)
@@ -325,6 +330,8 @@ private fun StationColumn(
                     onShowOnMap = onShowOnMap,
                     onShowPathInAirScout = onShowPathInAirScout,
                     modifier = Modifier.fillMaxSize(),
+                    dxClusterSpotEnabled = clusterUi?.canSubmit == true,
+                    onDxClusterSpot = clusterUi?.let { it::openStationSpot },
                 )
             },
         ),

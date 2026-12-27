@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import kst4contest.model.Band
+import kst4contest.model.ChatMember
 import java.util.function.Consumer
 import kotlinx.coroutines.delay
 
@@ -86,6 +87,8 @@ fun SelectedStationPanel(
     onShowOnMap: () -> Unit,
     onShowPathInAirScout: () -> Unit,
     modifier: Modifier = Modifier,
+    dxClusterSpotEnabled: Boolean = false,
+    onDxClusterSpot: ((ChatMember) -> Unit)? = null,
 ) {
     val strings = LocalStrings.current
     val member = state.selected
@@ -135,6 +138,8 @@ fun SelectedStationPanel(
                         openInBrowser = openInBrowser,
                         onShowOnMap = onShowOnMap,
                         onShowPathInAirScout = onShowPathInAirScout,
+                        dxClusterSpotEnabled = dxClusterSpotEnabled,
+                        onDxClusterSpot = onDxClusterSpot,
                     )
                 },
             ),
@@ -232,6 +237,8 @@ private fun SelectedStationFunctions(
     openInBrowser: Consumer<String>,
     onShowOnMap: () -> Unit,
     onShowPathInAirScout: () -> Unit,
+    dxClusterSpotEnabled: Boolean,
+    onDxClusterSpot: ((ChatMember) -> Unit)?,
 ) {
     val strings = LocalStrings.current
     val scroll = rememberScrollState()
@@ -284,6 +291,11 @@ private fun SelectedStationFunctions(
                 }
                 Form.button(strings.selectedLookupQrzcq, enabled = state.canLookUp) {
                     openInBrowser.accept(state.qrzCqUrl())
+                }
+                if (onDxClusterSpot != null) {
+                    Form.button(strings.externalClusterStationSpot, enabled = dxClusterSpotEnabled && state.canLookUp) {
+                        state.selected?.let(onDxClusterSpot)
+                    }
                 }
             }
         }

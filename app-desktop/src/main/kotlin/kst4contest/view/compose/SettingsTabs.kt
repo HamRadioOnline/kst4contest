@@ -176,6 +176,7 @@ fun buildSettingsTabs(
             }
         },
         broadcastTestSpot = { spot -> deliverTestSpot(controller, spot) },
+        applyExternalDxCluster = controller::reconfigureExternalDxCluster,
     )
 
     val shortcutsState = ShortcutsTabState(
